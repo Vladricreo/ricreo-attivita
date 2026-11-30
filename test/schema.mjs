@@ -382,6 +382,16 @@ ok((await come("anna", () => q(`select n_checklist_risposte from tasks.v_task wh
 ok((await chiudiTur()) === null, "con tutte le risposte si chiude")
 const turDopo = (await come("anna", () => q(`select scadenza::text s, completata_at from tasks.task where id = $1`, [tur])))[0]
 ok(turDopo.s > "2026-03-02" && turDopo.completata_at === null, `passa al giro dopo (${turDopo.s})`)
+const giro = (await come("anna", () => q(`select voci from tasks.v_completamenti where task_id = $1`, [tur])))[0]?.voci
+const manut = giro?.find((v) => v.testo === "Manutenzione")
+ok(giro?.length === 3 && manut?.esito === "sospesa" && manut?.motivo === "Manca ugello" && manut?.prossimo_passo === "Ordinare ugello", `il giro chiuso tiene le voci con i loro esiti (${JSON.stringify(manut)})`)
+const azzerate = await come("anna", () => q(`select count(*)::int n from tasks.checklist where task_id = $1 and (fatta_at is not null or esito is not null or motivo is not null)`, [tur]))
+ok(azzerate[0].n === 0, "al nuovo giro le voci ripartono vuote")
+await come("anna", () => q(`select tasks.annulla_completamento($1)`, [tur]))
+const tornate = await come("anna", () => q(`select testo, fatta_at is not null fatta, esito, motivo, prossimo_passo from tasks.checklist where task_id = $1 order by ordine`, [tur]))
+ok(tornate[0]?.fatta && tornate[1]?.esito === "sospesa" && tornate[1]?.motivo === "Manca ugello" && tornate[1]?.prossimo_passo === "Ordinare ugello" && tornate[2]?.esito === "na",
+  `annullare il completamento rimette le voci com'erano (${JSON.stringify(tornate)})`)
+ok((await come("anna", () => q(`select scadenza::text s from tasks.task where id = $1`, [tur])))[0].s === "2026-03-02", "e la scadenza di prima")
 const libera = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Senza obbligo", scadenza: "2026-03-02", ricorrenza_unita: "day", ricorrenza_intervallo: 1, checklist: ["Una", "Due"] }]))[0].id)
 ok((await come("anna", () => errore(() => q(`select tasks.completa($1)`, [libera])))) === null, "senza l'opzione si chiude anche con voci aperte")
 const unaVolta = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Una volta", scadenza: "2026-03-02", ora_comparsa: "08:00" }]))[0].id)

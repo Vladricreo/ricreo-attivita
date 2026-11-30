@@ -317,3 +317,106 @@ left join lateral (
 ) cm on true;
 
 grant select on tasks.v_task to authenticated;
+
+-- =====================================================================================================
+-- Storico del giro: voci salvate al completamento, azzerate al nuovo giro, rimesse all'annullo.
+-- =====================================================================================================
+
+-- Al completamento (insert in completamenti da task_dopo, prima che il giro si azzeri) si fotografano le voci.
+create or replace function tasks_private.completamenti_voci()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.voci is null then
+    new.voci := (
+      select jsonb_agg(jsonb_build_object(
+               'id', c.id, 'testo', c.testo, 'ordine', c.ordine, 'fatta_at', c.fatta_at, 'fatta_da', c.fatta_da,
+               'esito', c.esito, 'motivo', c.motivo, 'prossimo_passo', c.prossimo_passo,
+               'esito_at', c.esito_at, 'esito_da', c.esito_da)
+             order by c.ordine)
+      from tasks.checklist c where c.task_id = new.task_id
+    );
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_completamenti_voci on tasks.completamenti;
+create trigger trg_completamenti_voci
+  before insert on tasks.completamenti
+  for each row execute function tasks_private.completamenti_voci();
+
+-- Nuovo giro di una ricorrente: oltre alle spunte (le toglie task_dopo) si tolgono N/A e in sospeso.
+-- Scatta dopo trg_task_dopo.
+create or replace function tasks_private.task_checklist_giro()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_prima text := coalesce(current_setting('tasks.silenzioso', true), 'off');
+begin
+  if v_prima = 'on' then
+    return null;
+  end if;
+  if new.ultimo_completamento_at is distinct from old.ultimo_completamento_at and new.ultimo_completamento_at is not null
+     and new.completata_at is null and new.padre_id is null then
+    perform set_config('tasks.silenzioso', 'on', true);
+    update tasks.checklist c
+       set esito = null, motivo = null, prossimo_passo = null, esito_at = null, esito_da = null
+     where c.esito is not null and (c.task_id = new.id or c.task_id in (select id from tasks.task where padre_id = new.id));
+    perform set_config('tasks.silenzioso', v_prima, true);
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists trg_task_dopo_checklist on tasks.task;
+create trigger trg_task_dopo_checklist
+  after update on tasks.task
+  for each row execute function tasks_private.task_checklist_giro();
+
+-- Annullo del completamento (tasks.annulla_completamento cancella l'ultimo): le voci tornano com'erano.
+create or replace function tasks_private.completamenti_ripristina()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_prima text := coalesce(current_setting('tasks.silenzioso', true), 'off');
+begin
+  if old.voci is null or jsonb_typeof(old.voci) <> 'array' then
+    return null;
+  end if;
+  perform set_config('tasks.silenzioso', 'on', true);
+  update tasks.checklist c
+     set fatta_at = v.fatta_at, fatta_da = v.fatta_da, esito = v.esito, motivo = v.motivo,
+         prossimo_passo = v.prossimo_passo, esito_at = v.esito_at, esito_da = v.esito_da
+    from jsonb_to_recordset(old.voci) as v(id uuid, fatta_at timestamptz, fatta_da uuid, esito text, motivo text,
+                                           prossimo_passo text, esito_at timestamptz, esito_da uuid)
+   where c.id = v.id and c.task_id = old.task_id;
+  perform set_config('tasks.silenzioso', v_prima, true);
+  return null;
+end;
+$$;
+
+drop trigger if exists trg_completamenti_ripristina on tasks.completamenti;
+create trigger trg_completamenti_ripristina
+  after delete on tasks.completamenti
+  for each row execute function tasks_private.completamenti_ripristina();
+
+-- Colonne esplicite: k.* si espandeva una volta sola e voci deve stare in coda.
+create or replace view tasks.v_completamenti
+with (security_invoker = true) as
+select k.id, k.task_id, k.scadenza, k.completata_at, k.completata_da,
+       t.titolo, t.categoria_id, t.sottocategoria_id, t.servizio, t.padre_id, t.radice_id, t.scadenza as scadenza_attuale,
+       k.voci
+from tasks.completamenti k
+join tasks.task t on t.id = k.task_id;
+
+grant select on tasks.v_completamenti to authenticated;
