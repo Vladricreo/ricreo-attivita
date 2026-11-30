@@ -561,3 +561,8 @@ begin
   return v_fatti;
 end;
 $$;
+
+-- Funzioni interne: le usano solo i trigger e google_applica (security definer), nessuno le chiama da fuori.
+revoke execute on function tasks_private.checklist_mancanti(uuid), tasks_private.task_checklist_completa(),
+  tasks_private.task_ora_comparsa(), tasks_private.completamenti_voci(), tasks_private.task_checklist_giro(),
+  tasks_private.completamenti_ripristina() from public, anon, authenticated;
