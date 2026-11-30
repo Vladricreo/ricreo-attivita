@@ -17,7 +17,7 @@ type Ruolo = "persona" | "manager" | "admin"
 
 const RUOLI: { id: Ruolo; nome: string; icona: ReactNode; testo: string }[] = [
   { id: "persona", nome: "Persona", icona: <User className="h-4 w-4" />, testo: "Vede solo le attività in cui è coinvolta." },
-  { id: "manager", nome: "Manager", icona: <UserCog className="h-4 w-4" />, testo: "Vede le attività delle persone che segue e le può sollecitare." },
+  { id: "manager", nome: "Manager", icona: <UserCog className="h-4 w-4" />, testo: "Vede le attività delle persone che segue (anche admin) e le può sollecitare." },
   { id: "admin", nome: "Admin", icona: <ShieldCheck className="h-4 w-4" />, testo: "Vede tutto (tranne le personali), decide ruoli, responsabili e categorie." },
 ]
 
@@ -127,20 +127,17 @@ export function SezioneRuoli() {
 
               <SceltaRuolo valore={ruolo} disabilitato={!admin || lavoro} onCambia={(r) => cambiaRuolo(p, r)} />
 
+              {/* Anche un admin può avere un responsabile: il manager che lo segue ne vede le attività e lo sollecita. */}
               <Cella etichetta="Responsabile">
-                {ruolo === "admin" ? (
-                  <span className="text-xs text-muted-foreground">Vede già tutto</span>
-                ) : (
-                  <Legami
-                    ids={resp}
-                    modificabile={admin && !lavoro}
-                    vuoto="Nessuno"
-                    titolo={`Chi è responsabile di ${primoNome(p.nome)}`}
-                    soloIds={managers.filter((m) => m !== p.auth_id)}
-                    nessuno="Nessun manager: prima dai a qualcuno il ruolo Manager."
-                    onCambia={(nuovi) => void aggiornaLegami(p.auth_id, resp, nuovi, "manager")}
-                  />
-                )}
+                <Legami
+                  ids={resp}
+                  modificabile={admin && !lavoro}
+                  vuoto="Nessuno"
+                  titolo={`Chi è responsabile di ${primoNome(p.nome)}`}
+                  soloIds={managers.filter((m) => m !== p.auth_id)}
+                  nessuno="Nessun manager: prima dai a qualcuno il ruolo Manager."
+                  onCambia={(nuovi) => void aggiornaLegami(p.auth_id, resp, nuovi, "manager")}
+                />
               </Cella>
 
               <Cella etichetta="Segue">
@@ -150,7 +147,7 @@ export function SezioneRuoli() {
                     modificabile={admin && !lavoro}
                     vuoto="Nessuno"
                     titolo={`Chi segue ${primoNome(p.nome)}`}
-                    soloIds={persone.filter((x) => x.auth_id !== p.auth_id && !eAdmin(x)).map((x) => x.auth_id)}
+                    soloIds={persone.filter((x) => x.auth_id !== p.auth_id).map((x) => x.auth_id)}
                     onCambia={(nuovi) => void aggiornaLegami(p.auth_id, suoi, nuovi, "persona")}
                   />
                 ) : (
