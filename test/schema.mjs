@@ -357,5 +357,37 @@ ok(riv.rivista_da === U.dario && new Date(riv.rivista_at).getFullYear() > 2020, 
 await come("dario", () => q(`insert into tasks.preferenze (user_id, limite_in_corso) values ($1, 4) on conflict (user_id) do update set limite_in_corso = 4`, [U.dario]))
 ok(!!(await come("dario", () => errore(() => q(`update tasks.preferenze set limite_in_corso = 0 where user_id = $1`, [U.dario])))), "limite in corso: almeno 1")
 
+console.log("Checklist del turno")
+const tur = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{
+  titolo: "Mattina", categoria_id: "inventory", scadenza: "2026-03-02", ricorrenza_unita: "day", ricorrenza_intervallo: 1,
+  ora_comparsa: "08:00", checklist_obbligatoria: true, checklist: ["Scarica stampanti", "Manutenzione", "Riordina"],
+}]))[0].id)
+const turV = (await come("anna", () => q(`select ora_comparsa, checklist_obbligatoria, n_checklist_risposte from tasks.v_task where id = $1`, [tur])))[0]
+ok(turV?.ora_comparsa === "08:00:00" && turV?.checklist_obbligatoria === true && turV?.n_checklist_risposte === 0, `ora di comparsa e opzione salvate (${JSON.stringify(turV)})`)
+const vociTur = await come("anna", () => q(`select id, testo from tasks.checklist where task_id = $1 order by ordine`, [tur]))
+const chiudiTur = () => come("anna", async () => { try { await db.query(`select tasks.completa($1)`, [tur]); return null } catch (e) { return e } })
+const mancano = await chiudiTur()
+ok(mancano?.code === "P0001" && /Mancano 3 voci/.test(mancano.message), `con voci senza risposta non si chiude (${mancano?.code} ${mancano?.message})`)
+ok(!!(await come("anna", () => errore(() => q(`update tasks.checklist set esito = 'sospesa', motivo = '  ', prossimo_passo = 'Ordinare ugello' where id = $1`, [vociTur[1].id])))), "in sospeso senza motivo: rifiutata")
+ok(!!(await come("anna", () => errore(() => q(`update tasks.checklist set esito = 'sospesa', motivo = 'Manca ugello', prossimo_passo = '' where id = $1`, [vociTur[1].id])))), "in sospeso senza prossimo passo: rifiutata")
+const sosp = (await come("anna", () => q(`update tasks.checklist set esito = 'sospesa', motivo = 'Manca ugello', prossimo_passo = 'Ordinare ugello' where id = $1 returning esito, esito_da, esito_at`, [vociTur[1].id])))[0]
+ok(sosp?.esito === "sospesa" && sosp?.esito_da === U.anna && !!sosp?.esito_at, "in sospeso con motivo e prossimo passo: chi e quando")
+await come("anna", () => q(`update tasks.checklist set esito = 'na' where id = $1`, [vociTur[2].id]))
+const spuntata = (await come("anna", () => q(`update tasks.checklist set fatta_at = now() where id = $1 returning esito, fatta_at`, [vociTur[2].id])))[0]
+ok(spuntata.esito === null && spuntata.fatta_at !== null, "spuntare una voce N/A toglie l'N/A")
+const rimessaNa = (await come("anna", () => q(`update tasks.checklist set esito = 'na' where id = $1 returning esito, fatta_at`, [vociTur[2].id])))[0]
+ok(rimessaNa.esito === "na" && rimessaNa.fatta_at === null, "segnare N/A una voce fatta toglie la spunta")
+await come("anna", () => q(`update tasks.checklist set fatta_at = now() where id = $1`, [vociTur[0].id]))
+ok((await come("anna", () => q(`select n_checklist_risposte from tasks.v_task where id = $1`, [tur])))[0].n_checklist_risposte === 3, "3 risposte su 3")
+ok((await chiudiTur()) === null, "con tutte le risposte si chiude")
+const turDopo = (await come("anna", () => q(`select scadenza::text s, completata_at from tasks.task where id = $1`, [tur])))[0]
+ok(turDopo.s > "2026-03-02" && turDopo.completata_at === null, `passa al giro dopo (${turDopo.s})`)
+const libera = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Senza obbligo", scadenza: "2026-03-02", ricorrenza_unita: "day", ricorrenza_intervallo: 1, checklist: ["Una", "Due"] }]))[0].id)
+ok((await come("anna", () => errore(() => q(`select tasks.completa($1)`, [libera])))) === null, "senza l'opzione si chiude anche con voci aperte")
+const unaVolta = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Una volta", scadenza: "2026-03-02", ora_comparsa: "08:00" }]))[0].id)
+ok((await come("anna", () => q(`select ora_comparsa from tasks.task where id = $1`, [unaVolta])))[0].ora_comparsa === null, "ora di comparsa solo sulle ricorrenti")
+const tolta = (await come("anna", () => q(`update tasks.task set ricorrenza_unita = null, ricorrenza_intervallo = null where id = $1 returning ora_comparsa`, [libera])))[0]
+ok(tolta.ora_comparsa === null, "togliere la ricorrenza toglie l'ora di comparsa")
+
 console.log(errori ? `\n${errori} controlli falliti` : "\nTutto ok")
 process.exit(errori ? 1 : 0)
