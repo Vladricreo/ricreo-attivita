@@ -95,6 +95,17 @@ begin
 end;
 $$;
 
+-- Voci della checklist di un'attività ancora senza risposta (né fatte, né N/A, né in sospeso).
+create or replace function tasks_private.checklist_mancanti(p_task uuid)
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select count(*)::integer from tasks.checklist c where c.task_id = p_task and c.fatta_at is null and c.esito is null
+$$;
+
 -- Completamento bloccato finché la checklist obbligatoria ha voci senza risposta.
 -- Scatta prima di trg_task_prima (che per le ricorrenti riporta subito lo stato ad aperto).
 create or replace function tasks_private.task_checklist_completa()
@@ -110,11 +121,11 @@ begin
     return new;
   end if;
   if tasks_private.tipo_stato(new.stato_id) = 'fatto' and tasks_private.tipo_stato(old.stato_id) is distinct from 'fatto' then
-    select count(*) into v_mancano from tasks.checklist c where c.task_id = new.id and c.fatta_at is null and c.esito is null;
+    v_mancano := tasks_private.checklist_mancanti(new.id);
     if v_mancano = 1 then
       raise exception 'Manca 1 voce della checklist: segnala fatta, N/A o in sospeso.' using errcode = 'P0001';
     elsif v_mancano > 1 then
-      raise exception 'Mancano % voci della checklist: segnale fatte, N/A o in sospeso.', v_mancano using errcode = 'P0001';
+      raise exception 'Mancano % voci della checklist: segna ognuna fatta, N/A o in sospeso.', v_mancano using errcode = 'P0001';
     end if;
   end if;
   return new;
@@ -126,17 +137,36 @@ create trigger trg_task_checklist_completa
   before update on tasks.task
   for each row execute function tasks_private.task_checklist_completa();
 
--- Senza ricorrenza l'ora di comparsa non ha senso: si toglie (scatta dopo trg_task_prima, che toglie la
--- ricorrenza alle sottotask).
+-- Ora di comparsa (scatta dopo trg_task_prima, che toglie la ricorrenza alle sottotask e sposta le ricorrenti
+-- al giro dopo):
+-- - senza ricorrenza non ha senso e si toglie;
+-- - blocchi giornalieri con ora di comparsa chiusi in ritardo: trg_task_prima salta al primo giorno dopo oggi,
+--   ma il blocco di oggi deve ancora esserci, quindi la scadenza torna a oggi (se oggi è un giorno del giro).
 create or replace function tasks_private.task_ora_comparsa()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_oggi date := tasks_private.oggi();
+  v_giorno date;
 begin
   if new.ricorrenza_unita is null then
     new.ora_comparsa := null;
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and not tasks_private.silenzioso()
+     and new.ricorrenza_unita = 'day' and new.ora_comparsa is not null and new.padre_id is null
+     and new.ultimo_completamento_at is distinct from old.ultimo_completamento_at and new.completata_at is null
+     and old.scadenza is not null and new.scadenza > old.scadenza then
+    v_giorno := new.scadenza - new.ricorrenza_intervallo;
+    if v_giorno >= v_oggi and v_giorno > old.scadenza then
+      if new.data_inizio is not null then
+        new.data_inizio := new.data_inizio - new.ricorrenza_intervallo;
+      end if;
+      new.scadenza := v_giorno;
+    end if;
   end if;
   return new;
 end;
@@ -420,3 +450,114 @@ from tasks.completamenti k
 join tasks.task t on t.id = k.task_id;
 
 grant select on tasks.v_completamenti to authenticated;
+
+-- =====================================================================================================
+-- google_applica: spuntata su Google con la checklist obbligatoria incompleta non si chiude (il resto dei
+-- cambi passa e la sincronizzazione rimette "da fare" su Google, perché "fatta" non torna tra i cambi fatti).
+-- =====================================================================================================
+
+create or replace function tasks.google_applica(p_utente uuid, p_task uuid, p_cambi jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  t tasks.task%rowtype;
+  v_padre text;
+  v_parte timestamptz;
+  v_titolo text;
+  v_scad date;
+  v_ora time;
+  v_fatta boolean;
+  v_fatti jsonb := '{}'::jsonb;
+begin
+  if p_cambi is null or jsonb_typeof(p_cambi) <> 'object' then
+    return v_fatti;
+  end if;
+  -- Persona disattivata: i suoi cambi su Google non toccano più le attività.
+  if not exists (select 1 from public."User" u where u."authUserId" = p_utente and u."isActive") then
+    return v_fatti;
+  end if;
+  select * into t from tasks.task where id = p_task for update;
+  if not found or t.eliminata_at is not null or t.archiviata_at is not null then
+    return v_fatti;
+  end if;
+  select a.fatto_at into v_parte from tasks.assegnatari a where a.task_id = p_task and a.user_id = p_utente;
+  if not found then
+    return v_fatti;
+  end if;
+  perform set_config('tasks.attore', p_utente::text, true);
+
+  -- Eliminata su Google: nel cestino solo se è personale e sua (le altre sono anche di altri).
+  if coalesce((p_cambi ->> 'elimina')::boolean, false) then
+    if t.personale and t.creato_da = p_utente then
+      update tasks.task set eliminata_at = now() where id = p_task;
+      return jsonb_build_object('elimina', true);
+    end if;
+    return v_fatti;
+  end if;
+
+  if p_cambi ? 'titolo' then
+    v_titolo := btrim(coalesce(p_cambi ->> 'titolo', ''));
+    -- Le sottotask su Google si chiamano "Padre › Sotto".
+    if t.padre_id is not null then
+      select titolo into v_padre from tasks.task where id = t.padre_id;
+      if starts_with(v_titolo, v_padre || ' › ') then
+        v_titolo := btrim(substr(v_titolo, char_length(v_padre || ' › ') + 1));
+      end if;
+    end if;
+    if char_length(v_titolo) between 1 and 300 and v_titolo is distinct from t.titolo then
+      update tasks.task set titolo = v_titolo where id = p_task;
+      v_fatti := v_fatti || jsonb_build_object('titolo', v_titolo);
+    end if;
+  end if;
+
+  if p_cambi ? 'scadenza' or p_cambi ? 'ora' then
+    v_scad := case when p_cambi ? 'scadenza' then nullif(p_cambi ->> 'scadenza', '')::date else t.scadenza end;
+    v_ora := case when p_cambi ? 'ora' then nullif(p_cambi ->> 'ora', '')::time else t.ora_scadenza end;
+    -- Le ricorrenti non restano senza scadenza.
+    if v_scad is null and t.ricorrenza_unita is not null then
+      v_scad := t.scadenza;
+    end if;
+    if v_scad is null then
+      v_ora := null;
+    end if;
+    if v_scad is distinct from t.scadenza or v_ora is distinct from t.ora_scadenza then
+      update tasks.task
+         set scadenza = v_scad,
+             ora_scadenza = v_ora,
+             data_inizio = case when v_scad is not null and t.data_inizio > v_scad then v_scad else t.data_inizio end
+       where id = p_task;
+      v_fatti := v_fatti || jsonb_build_object('scadenza', v_scad, 'ora', to_char(v_ora, 'HH24:MI'));
+    end if;
+  end if;
+
+  if p_cambi ? 'fatta' then
+    v_fatta := (p_cambi ->> 'fatta')::boolean;
+    if v_fatta then
+      if t.checklist_obbligatoria and tasks_private.checklist_mancanti(p_task) > 0 then
+        null; -- prima vanno segnate le voci della checklist (dall'app)
+      elsif t.conferma_tutti and t.completata_at is null and v_parte is null then
+        update tasks.assegnatari set fatto_at = now() where task_id = p_task and user_id = p_utente;
+        v_fatti := v_fatti || jsonb_build_object('fatta', true);
+      elsif not t.conferma_tutti and t.completata_at is null then
+        -- Le ricorrenti passano alla prossima scadenza (trigger), come dall'app.
+        update tasks.task set stato_id = (select id from tasks.stati where tipo = 'fatto' order by ordine limit 1) where id = p_task;
+        v_fatti := v_fatti || jsonb_build_object('fatta', true);
+      end if;
+    elsif v_fatta is false then
+      if t.completata_at is not null then
+        perform tasks.annulla_completamento(p_task);
+        v_fatti := v_fatti || jsonb_build_object('fatta', false);
+      end if;
+      if t.conferma_tutti and v_parte is not null then
+        update tasks.assegnatari set fatto_at = null where task_id = p_task and user_id = p_utente;
+        v_fatti := v_fatti || jsonb_build_object('fatta', false);
+      end if;
+    end if;
+  end if;
+
+  return v_fatti;
+end;
+$$;

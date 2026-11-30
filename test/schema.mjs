@@ -380,8 +380,9 @@ ok(rimessaNa.esito === "na" && rimessaNa.fatta_at === null, "segnare N/A una voc
 await come("anna", () => q(`update tasks.checklist set fatta_at = now() where id = $1`, [vociTur[0].id]))
 ok((await come("anna", () => q(`select n_checklist_risposte from tasks.v_task where id = $1`, [tur])))[0].n_checklist_risposte === 3, "3 risposte su 3")
 ok((await chiudiTur()) === null, "con tutte le risposte si chiude")
+const oggiDb = (await q(`select tasks_private.oggi()::text o`))[0].o
 const turDopo = (await come("anna", () => q(`select scadenza::text s, completata_at from tasks.task where id = $1`, [tur])))[0]
-ok(turDopo.s > "2026-03-02" && turDopo.completata_at === null, `passa al giro dopo (${turDopo.s})`)
+ok(turDopo.s === oggiDb && turDopo.completata_at === null, `chiuso in ritardo, il blocco di oggi ricompare subito (${turDopo.s})`)
 const giro = (await come("anna", () => q(`select voci from tasks.v_completamenti where task_id = $1`, [tur])))[0]?.voci
 const manut = giro?.find((v) => v.testo === "Manutenzione")
 ok(giro?.length === 3 && manut?.esito === "sospesa" && manut?.motivo === "Manca ugello" && manut?.prossimo_passo === "Ordinare ugello", `il giro chiuso tiene le voci con i loro esiti (${JSON.stringify(manut)})`)
@@ -396,6 +397,19 @@ const libera = await come("anna", async () => (await q(`select tasks.crea_task($
 ok((await come("anna", () => errore(() => q(`select tasks.completa($1)`, [libera])))) === null, "senza l'opzione si chiude anche con voci aperte")
 const unaVolta = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Una volta", scadenza: "2026-03-02", ora_comparsa: "08:00" }]))[0].id)
 ok((await come("anna", () => q(`select ora_comparsa from tasks.task where id = $1`, [unaVolta])))[0].ora_comparsa === null, "ora di comparsa solo sulle ricorrenti")
+ok((await come("anna", () => q(`select scadenza::text s from tasks.task where id = $1`, [libera])))[0].s > oggiDb, "giornaliera senza ora di comparsa: salta a dopo oggi come prima")
+await come("anna", () => q(`update tasks.checklist set fatta_at = now() where task_id = $1`, [tur]))
+await come("anna", () => q(`update tasks.task set scadenza = $2 where id = $1`, [tur, oggiDb]))
+await come("anna", () => q(`select tasks.completa($1)`, [tur]))
+ok((await come("anna", () => q(`select scadenza > $2::date d from tasks.task where id = $1`, [tur, oggiDb])))[0].d, "chiuso il blocco di oggi, il prossimo è domani")
+const gTur = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{
+  titolo: "Pomeriggio", scadenza: "2030-06-10", ricorrenza_unita: "day", ricorrenza_intervallo: 1, ora_comparsa: "14:00",
+  checklist_obbligatoria: true, checklist: ["Spedisci FBA"], assegnatari: [U.dario],
+}]))[0].id)
+const daGoogle = await comeServer(`select tasks.google_applica($1, $2, $3) r`, [U.dario, gTur, { fatta: true, titolo: "Pomeriggio 14-18" }]).then((r) => r[0].r).catch((e) => ({ errore: e.message }))
+const gTurDopo = (await q(`select titolo, scadenza::text s from tasks.task where id = $1`, [gTur]))[0]
+ok(!daGoogle.errore && daGoogle.fatta === undefined && daGoogle.titolo === "Pomeriggio 14-18" && gTurDopo.titolo === "Pomeriggio 14-18" && gTurDopo.s === "2030-06-10",
+  `spuntata su Google con voci aperte: non si chiude ma il resto passa (${JSON.stringify(daGoogle)})`)
 const tolta = (await come("anna", () => q(`update tasks.task set ricorrenza_unita = null, ricorrenza_intervallo = null where id = $1 returning ora_comparsa`, [libera])))[0]
 ok(tolta.ora_comparsa === null, "togliere la ricorrenza toglie l'ora di comparsa")
 

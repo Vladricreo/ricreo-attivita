@@ -47,6 +47,7 @@ import {
   PRIORITA,
   quandoRelativo,
   SERVIZI,
+  vociMancanti,
 } from "../regole"
 import type { Task } from "../tipi"
 import { avviso } from "../ui/avvisi"
@@ -186,6 +187,8 @@ function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
     </div>
   )
 
+  // Checklist obbligatoria incompleta: "completa" resta spento e dice quante voci mancano.
+  const mancanoVoci = fattaOra ? 0 : vociMancanti(t)
   const completa = (
     <div className="flex flex-wrap items-center gap-2">
       {mioTurno && !fattaOra ? (
@@ -196,10 +199,21 @@ function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
       <Bottone
         variante={fattaOra ? "secondario" : mioTurno ? "contorno" : "primario"}
         misura="sm"
+        disabled={mancanoVoci > 0}
         onClick={() => (fattaOra ? void azioni.riapri(t) : void azioni.completa(t))}
         className={cn(fattaOra && "text-emerald-700 dark:text-emerald-300")}
       >
-        {fattaOra ? "Completata · riapri" : t.ricorrenza_unita ? "Fatta, passa alla prossima" : mioTurno ? "Completa per tutti" : "Segna completata"}
+        {fattaOra
+          ? "Completata · riapri"
+          : mancanoVoci
+            ? mancanoVoci === 1
+              ? "Manca 1 voce della checklist"
+              : `Mancano ${mancanoVoci} voci della checklist`
+            : t.ricorrenza_unita
+              ? "Fatta, passa alla prossima"
+              : mioTurno
+                ? "Completa per tutti"
+                : "Segna completata"}
       </Bottone>
       {aperta(t) && !t.attesa_motivo ? (
         <Suggerimento testo="Non dipende da te? Scrivi cosa aspetti e quando ricontrollare">

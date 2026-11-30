@@ -21,9 +21,10 @@ type Richiesta = "tasks" | "notifiche"
 export type Azioni = {
   crea: (b: BozzaTask) => Promise<string | null>
   aggiorna: (id: string, patch: ModificaTask) => Promise<boolean>
-  completa: (t: Task) => Promise<void>
+  /** true se l'ha chiusa (o ha segnato la mia parte); false se non si poteva o è andata male (avviso già mostrato). */
+  completa: (t: Task) => Promise<boolean>
   riapri: (t: Task) => Promise<void>
-  segnaMiaParte: (t: Task, fatta: boolean) => Promise<void>
+  segnaMiaParte: (t: Task, fatta: boolean) => Promise<boolean>
   assegna: (t: Task, persone: string[]) => Promise<void>
   osserva: (t: Task, si: boolean) => Promise<void>
   elimina: (t: Task) => Promise<void>
@@ -280,14 +281,13 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
       },
       async completa(t) {
         if (t.conferma_tutti && me && t.assegnatari.some((x) => x.user_id === me && !x.fatto_at)) {
-          await a.segnaMiaParte(t, true)
-          return
+          return a.segnaMiaParte(t, true)
         }
         // Checklist obbligatoria: senza una risposta per ogni voce non si chiude (lo controlla anche il database).
         const mancano = vociMancanti(t)
         if (mancano > 0) {
-          avviso.errore(mancano === 1 ? "Manca 1 voce della checklist: segnala fatta, N/A o in sospeso." : `Mancano ${mancano} voci della checklist: segnale fatte, N/A o in sospeso.`)
-          return
+          avviso.errore(mancano === 1 ? "Manca 1 voce della checklist: segnala fatta, N/A o in sospeso." : `Mancano ${mancano} voci della checklist: segna ognuna fatta, N/A o in sospeso.`)
+          return false
         }
         ritocca(t.id, { stato_id: fatto() })
         try {
@@ -296,8 +296,10 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
             etichetta: "Annulla",
             fai: () => void a.riapri(t),
           })
+          return true
         } catch (e) {
           avviso.errore(messaggioErrore(e))
+          return false
         } finally {
           presto("tasks")
         }
@@ -306,7 +308,9 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
         await prova(() => api.annullaCompletamento(t.id))
       },
       async segnaMiaParte(t, fatta) {
-        if (await prova(() => api.segnaMiaParte(t.id, fatta))) avviso.ok(fatta ? "Hai segnato la tua parte come fatta" : "Tua parte riaperta")
+        const riuscito = await prova(() => api.segnaMiaParte(t.id, fatta))
+        if (riuscito) avviso.ok(fatta ? "Hai segnato la tua parte come fatta" : "Tua parte riaperta")
+        return riuscito
       },
       async assegna(t, persone) {
         ritocca(t.id, {

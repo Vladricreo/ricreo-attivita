@@ -200,7 +200,9 @@ export function SpuntaCompleta({
   const fatta = t.stato_tipo === "fatto"
   const miaFatta = t.conferma_tutti && !!t.assegnatari.find((a) => a.user_id === me)?.fatto_at
   const p = PRIORITA[t.priorita]
-  const mancano = fatta ? 0 : vociMancanti(t)
+  // Con "tutti fanno la loro parte" la checklist blocca solo l'ultima parte (quella che chiude l'attività).
+  const ultimaParte = !t.conferma_tutti || t.assegnatari.filter((a) => !a.fatto_at).every((a) => a.user_id === me)
+  const mancano = fatta || miaFatta || !ultimaParte ? 0 : vociMancanti(t)
   const titolo = fatta
     ? "Riapri"
     : inAttesa
