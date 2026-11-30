@@ -39,7 +39,7 @@ export function Checklist({ t }: { t: Task }) {
     if (!testo) return
     setNuova("")
     const ordine = (voci?.[voci.length - 1]?.ordine ?? 0) + 1
-    setVoci((v) => [...(v ?? []), { id: `tmp-${ordine}`, task_id: t.id, testo, ordine, assegnatario: null, fatta_at: null, fatta_da: null, creato_at: new Date().toISOString() }])
+    setVoci((v) => [...(v ?? []), { id: `tmp-${ordine}`, task_id: t.id, testo, ordine, assegnatario: null, fatta_at: null, fatta_da: null, creato_at: new Date().toISOString(), esito: null, motivo: null, prossimo_passo: null, esito_at: null, esito_da: null }])
     void azione(() => api.aggiungiVoce(t.id, testo, ordine))
   }
 

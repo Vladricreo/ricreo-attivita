@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { creaApi, messaggioErrore, type Api, type Base } from "./dati/api"
-import { aggiungiGiorniIso, oggiIso, statoDiTipo } from "./regole"
+import { aggiungiGiorniIso, oggiIso, statoDiTipo, vociMancanti } from "./regole"
 import type { BozzaTask, Categoria, ConfigAttivita, Esito, ModificaTask, Notifica, Persona, Preferenze, Sottocategoria, Stato, Task } from "./tipi"
 import { PopupSolleciti } from "./componenti/solleciti"
 import { Avvisi, avviso } from "./ui/avvisi"
@@ -281,6 +281,12 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
       async completa(t) {
         if (t.conferma_tutti && me && t.assegnatari.some((x) => x.user_id === me && !x.fatto_at)) {
           await a.segnaMiaParte(t, true)
+          return
+        }
+        // Checklist obbligatoria: senza una risposta per ogni voce non si chiude (lo controlla anche il database).
+        const mancano = vociMancanti(t)
+        if (mancano > 0) {
+          avviso.errore(mancano === 1 ? "Manca 1 voce della checklist: segnala fatta, N/A o in sospeso." : `Mancano ${mancano} voci della checklist: segnale fatte, N/A o in sospeso.`)
           return
         }
         ritocca(t.id, { stato_id: fatto() })

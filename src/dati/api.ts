@@ -199,7 +199,7 @@ export function creaApi(sb: SupabaseClient<any, any, any>) {
     async aggiungiVoce(taskId: string, testo: string, ordine: number): Promise<VoceChecklist> {
       return ok(await db().from("checklist").insert({ task_id: taskId, testo, ordine }).select("*").single()) as VoceChecklist
     },
-    async modificaVoce(id: string, patch: Partial<Pick<VoceChecklist, "testo" | "fatta_at" | "ordine" | "assegnatario">>): Promise<void> {
+    async modificaVoce(id: string, patch: Partial<Pick<VoceChecklist, "testo" | "fatta_at" | "ordine" | "assegnatario" | "esito" | "motivo" | "prossimo_passo">>): Promise<void> {
       ok(await db().from("checklist").update(patch).eq("id", id))
     },
     async eliminaVoce(id: string): Promise<void> {

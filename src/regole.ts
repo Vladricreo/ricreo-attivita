@@ -86,6 +86,16 @@ export function oraRoma(istante: string): string {
   return new Date(istante).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })
 }
 
+/** Ora attuale a Roma come "HH:MM" (per l'ora di comparsa delle ricorrenti). */
+export function oraAdessoRoma(): string {
+  return new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Rome" }).format(new Date())
+}
+
+/** Voci della checklist ancora senza risposta che impediscono di completare (0 se l'opzione è spenta). */
+export function vociMancanti(t: Pick<Task, "checklist_obbligatoria" | "n_checklist" | "n_checklist_risposte">): number {
+  return t.checklist_obbligatoria ? Math.max(0, (t.n_checklist ?? 0) - (t.n_checklist_risposte ?? 0)) : 0
+}
+
 export function giornoRoma(istante: string): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date(istante))
 }
@@ -186,9 +196,11 @@ export const ORDINE_FASCE: Fascia[] = ["scadute", "oggi", "settimana", "prossime
  * Fascia di un'attività aperta; "in_arrivo" = ricorrente nascosta fino al preavviso; "attesa" = aspetta
  * qualcosa e non è ancora il giorno di ricontrollarla (se è scaduta resta tra le scadute).
  */
-export function fascia(t: Task, oggi: string): Fascia {
+export function fascia(t: Task, oggi: string, ora: string = oraAdessoRoma()): Fascia {
   const da = visibileDa(t)
   if (da && da > oggi) return "in_arrivo"
+  // Il giorno in cui ricompare, prima dell'ora di comparsa resta ancora nascosta.
+  if (da === oggi && t.ora_comparsa && ora < t.ora_comparsa.slice(0, 5)) return "in_arrivo"
   const parcheggiata = !!t.attesa_motivo && !daRicontrollare(t, oggi)
   if (!t.scadenza) return parcheggiata ? "attesa" : "senza"
   const g = giorniTraIso(oggi, t.scadenza)

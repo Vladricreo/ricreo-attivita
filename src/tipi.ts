@@ -114,6 +114,12 @@ export type Task = {
   n_allegati: number
   collegamenti: Collegamento[]
   n_completamenti: number
+  /** Ricorrenti: ora (Roma, "HH:MM:SS") da cui ricompaiono nel giorno in cui tornano visibili. */
+  ora_comparsa: string | null
+  /** Si completa solo quando ogni voce della checklist è fatta, N/A o in sospeso. */
+  checklist_obbligatoria: boolean
+  /** Voci della checklist con una risposta (fatte, N/A o in sospeso). */
+  n_checklist_risposte: number
 }
 
 /** Campi modificabili direttamente (update sulla tabella). */
@@ -134,6 +140,8 @@ export type ModificaTask = Partial<
     | "ricorrenza_intervallo"
     | "ricorrenza_fine"
     | "preavviso_giorni"
+    | "ora_comparsa"
+    | "checklist_obbligatoria"
     | "personale"
     | "in_sequenza"
     | "conferma_tutti"
@@ -170,6 +178,8 @@ export type BozzaTask = {
   ricorrenza_intervallo?: number | null
   ricorrenza_fine?: string | null
   preavviso_giorni?: number | null
+  ora_comparsa?: string | null
+  checklist_obbligatoria?: boolean
   personale?: boolean
   in_sequenza?: boolean
   conferma_tutti?: boolean
@@ -251,7 +261,18 @@ export type VoceChecklist = {
   fatta_at: string | null
   fatta_da: string | null
   creato_at: string
+  esito: EsitoVoce | null
+  motivo: string | null
+  prossimo_passo: string | null
+  esito_at: string | null
+  esito_da: string | null
 }
+
+/** Risposta a una voce diversa da "fatta": na = non serve oggi, sospesa = in sospeso (motivo e prossimo passo). */
+export type EsitoVoce = "na" | "sospesa"
+
+/** Voce com'era alla chiusura di un giro (tasks.completamenti.voci). */
+export type VoceGiro = Pick<VoceChecklist, "id" | "testo" | "ordine" | "fatta_at" | "fatta_da" | "esito" | "motivo" | "prossimo_passo" | "esito_da">
 
 export type Commento = {
   id: string
@@ -302,6 +323,8 @@ export type Completamento = {
   sottocategoria_id: string | null
   padre_id: string | null
   radice_id: string
+  /** Voci della checklist al momento della chiusura (null se non ne aveva). */
+  voci: VoceGiro[] | null
 }
 
 export type TipoNotifica =
