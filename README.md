@@ -14,6 +14,11 @@ preventivatore): una task assegnata da Inventory a una persona la vede anche in 
   priorità, inizio e scadenza, stima, ricorrenze con preavviso, personali (le vede solo chi le crea).
 - **Sottotask** con progresso, **in sequenza** (al passo dopo arriva "tocca a te"), passi con più persone
   che si chiudono quando **tutte** hanno fatto la loro parte; **checklist**; **dipendenze**.
+- **Checklist del turno**: voci numerate in un ordine consigliato (frecce per riordinarle) che si chiudono come
+  fatte, **N/A** ("non serve oggi") o **in sospeso** con motivo e prossimo passo. Con "si chiude solo con la
+  checklist completa" l'attività non si completa finché una voce è senza risposta (controllo nel database).
+  Le ricorrenti possono avere un'**ora di comparsa** (es. dalle 08:00). Ogni giro chiuso tiene le voci nello
+  storico (`completamenti.voci`); al giro dopo ripartono vuote, e annullare il completamento le rimette com'erano.
 - **Chat** per attività in tempo reale: @menzioni, risposte, reazioni, foto incollate/trascinate/scattate,
   "sta scrivendo", non letti. Foto e file nel bucket privato `tasks` (le foto si rimpiccioliscono prima).
 - **Notifiche** per persona nell'app della categoria (o in tutte le sue se non usa quell'app).

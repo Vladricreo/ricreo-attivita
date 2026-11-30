@@ -224,6 +224,7 @@ export function NuovaAttivita({
               ricorrenza_intervallo: d.ricorrenza_intervallo ?? null,
               ricorrenza_fine: d.ricorrenza_fine ?? null,
               preavviso_giorni: d.preavviso_giorni ?? null,
+              ora_comparsa: d.ora_comparsa ?? null,
             }}
             scadenza={d.scadenza ?? null}
             onCambia={(r) => cambia(r)}

@@ -48,6 +48,8 @@ export async function duplicaTask(ctx: ReturnType<typeof useAttivita>, t: Task):
       ricorrenza_intervallo: t.ricorrenza_intervallo,
       ricorrenza_fine: t.ricorrenza_fine,
       preavviso_giorni: t.preavviso_giorni,
+      ora_comparsa: t.ora_comparsa,
+      checklist_obbligatoria: t.checklist_obbligatoria,
       personale: t.personale,
       in_sequenza: t.in_sequenza,
       conferma_tutti: t.conferma_tutti,

@@ -341,7 +341,7 @@ function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
         {!t.padre_id ? (
           <Riga etichetta="Ripeti" icona={<Repeat />}>
             <SelettoreRicorrenza
-              valore={{ ricorrenza_unita: t.ricorrenza_unita, ricorrenza_intervallo: t.ricorrenza_intervallo, ricorrenza_fine: t.ricorrenza_fine, preavviso_giorni: t.preavviso_giorni }}
+              valore={{ ricorrenza_unita: t.ricorrenza_unita, ricorrenza_intervallo: t.ricorrenza_intervallo, ricorrenza_fine: t.ricorrenza_fine, preavviso_giorni: t.preavviso_giorni, ora_comparsa: t.ora_comparsa }}
               scadenza={t.scadenza}
               onCambia={(r) => void azioni.aggiorna(t.id, r)}
               trigger={<Chip vuoto={!t.ricorrenza_unita}>{descriviRicorrenza(t.ricorrenza_unita, t.ricorrenza_intervallo) ?? "Mai"}</Chip>}

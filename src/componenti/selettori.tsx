@@ -197,6 +197,11 @@ export type Ricorrenza = {
   ricorrenza_intervallo: number | null
   ricorrenza_fine: string | null
   preavviso_giorni: number | null
+  /**
+   * Ora ("HH:MM" o "HH:MM:SS") da cui ricompare nel giorno in cui torna visibile; null = da inizio giornata.
+   * Assente (undefined) = chi usa il selettore non la gestisce e il campo non si mostra.
+   */
+  ora_comparsa?: string | null
 }
 
 export function SelettoreRicorrenza({
@@ -220,7 +225,7 @@ export function SelettoreRicorrenza({
     ["Ogni anno", "year", 1],
   ]
   const imposta = (u: UnitaRicorrenza | null, n: number | null) =>
-    onCambia({ ...valore, ricorrenza_unita: u, ricorrenza_intervallo: u ? n : null, ...(u ? {} : { ricorrenza_fine: null, preavviso_giorni: null }) })
+    onCambia({ ...valore, ricorrenza_unita: u, ricorrenza_intervallo: u ? n : null, ...(u ? {} : { ricorrenza_fine: null, preavviso_giorni: null, ...(valore.ora_comparsa !== undefined ? { ora_comparsa: null } : {}) }) })
   const prossime =
     valore.ricorrenza_unita && valore.ricorrenza_intervallo && scadenza
       ? [1, 2, 3].reduce<string[]>((acc) => [...acc, prossimaData(acc[acc.length - 1] ?? scadenza, valore.ricorrenza_unita!, valore.ricorrenza_intervallo!, Number(scadenza.slice(8)))], [])
@@ -272,6 +277,17 @@ export function SelettoreRicorrenza({
       </div>
       {valore.ricorrenza_unita ? (
         <div className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
+          {valore.ora_comparsa !== undefined ? (
+            <label className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">Compare alle</span>
+              <input
+                type="time"
+                value={valore.ora_comparsa?.slice(0, 5) ?? ""}
+                onChange={(e) => onCambia({ ...valore, ora_comparsa: e.target.value || null })}
+                className="h-8 w-28 rounded-md border border-input bg-background px-2 text-sm"
+              />
+            </label>
+          ) : null}
           <label className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Ricompare giorni prima</span>
             <input

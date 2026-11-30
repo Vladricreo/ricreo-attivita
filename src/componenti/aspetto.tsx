@@ -46,7 +46,7 @@ import {
 } from "lucide-react"
 import { colore } from "../colori"
 import { useAttivita } from "../contesto"
-import { logoServizio, PRIORITA, progresso } from "../regole"
+import { logoServizio, PRIORITA, progresso, vociMancanti } from "../regole"
 import type { Priorita, Task, TipoStato } from "../tipi"
 import { cn } from "../ui/cn"
 import { Suggerimento } from "../ui/suggerimento"
@@ -165,7 +165,8 @@ export function Personale({ className }: { className?: string }) {
 export function BarraProgresso({ t, className, conTesto }: { t: Task; className?: string; conTesto?: boolean }) {
   const p = progresso(t)
   if (p == null) return null
-  const fatte = t.n_sottotask_fatte + t.n_checklist_fatte
+  // Le voci N/A o in sospeso contano come risposte (vedi progresso()).
+  const fatte = t.n_sottotask_fatte + (t.n_checklist_risposte ?? t.n_checklist_fatte)
   const tot = t.n_sottotask + t.n_checklist
   return (
     <Suggerimento testo={`${fatte} di ${tot} fatte`}>
@@ -199,10 +200,15 @@ export function SpuntaCompleta({
   const fatta = t.stato_tipo === "fatto"
   const miaFatta = t.conferma_tutti && !!t.assegnatari.find((a) => a.user_id === me)?.fatto_at
   const p = PRIORITA[t.priorita]
+  const mancano = fatta ? 0 : vociMancanti(t)
   const titolo = fatta
     ? "Riapri"
     : inAttesa
       ? `In attesa di: ${inAttesa}`
+      : mancano
+        ? mancano === 1
+          ? "Manca 1 voce della checklist"
+          : `Mancano ${mancano} voci della checklist`
       : t.conferma_tutti
         ? miaFatta
           ? "Hai fatto la tua parte (tocca agli altri)"
@@ -226,7 +232,7 @@ export function SpuntaCompleta({
             ? "border-emerald-500 bg-emerald-500 text-white"
             : miaFatta
               ? "border-emerald-500 bg-emerald-500/20 text-emerald-600"
-              : inAttesa
+              : inAttesa || mancano
                 ? "border-dashed border-muted-foreground/40"
                 : t.priorita === "urgente" || t.priorita === "alta"
                   ? cn(p.testo, "border-current hover:bg-muted")

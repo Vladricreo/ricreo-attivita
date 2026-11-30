@@ -104,6 +104,8 @@ export function Storico({ t }: { t: Task }) {
   // Completamenti importati (senza voce di storico) in coda.
   const completateNelloStorico = new Set(voci.filter((v) => v.azione === "completata").map((v) => v.creato_at.slice(0, 16)))
   const soloCompletamenti = completamenti.filter((c) => !completateNelloStorico.has(c.completata_at.slice(0, 16)))
+  // Per mostrare sotto "l'ha fatta" le voci N/A e in sospeso di quel giro.
+  const completamentoDi = new Map(completamenti.map((c) => [c.completata_at.slice(0, 16), c]))
 
   // La creazione di una sottotask è già la voce "ha aggiunto la sottotask" sulla principale.
   const visibili = voci.filter((v) => !(v.azione === "creata" && v.task_id !== t.id))
@@ -115,6 +117,7 @@ export function Storico({ t }: { t: Task }) {
           <AvatarPersona id={v.attore} misura="sm" />
           <div className="min-w-0 flex-1">
             <span className="font-medium">{v.attore ? primoNome(persona(v.attore)?.nome) : "Sistema"}</span> <span className="text-muted-foreground">{testo(v)}</span>
+            {v.azione === "completata" && v.task_id === t.id ? <VociGiro c={completamentoDi.get(v.creato_at.slice(0, 16))} /> : null}
             <div className="text-[11px] text-muted-foreground">{quandoRelativo(v.creato_at)}</div>
           </div>
         </div>
@@ -123,9 +126,12 @@ export function Storico({ t }: { t: Task }) {
         <div className="space-y-1.5 border-t border-border pt-3">
           <div className="text-xs font-medium text-muted-foreground">Completamenti precedenti</div>
           {soloCompletamenti.map((c) => (
-            <div key={c.id} className="flex items-center gap-2 text-xs text-muted-foreground">
-              <AvatarPersona id={c.completata_da} misura="xs" />
-              {c.scadenza ? `Scadenza ${dataLunga(c.scadenza)}` : "Senza scadenza"} · fatta {quandoRelativo(c.completata_at)}
+            <div key={c.id}>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <AvatarPersona id={c.completata_da} misura="xs" />
+                {c.scadenza ? `Scadenza ${dataLunga(c.scadenza)}` : "Senza scadenza"} · fatta {quandoRelativo(c.completata_at)}
+              </div>
+              <VociGiro c={c} />
             </div>
           ))}
         </div>
@@ -136,5 +142,30 @@ export function Storico({ t }: { t: Task }) {
         </div>
       ) : null}
     </div>
+  )
+}
+
+/** Voci di un giro chiuso che non sono state fatte: N/A e in sospeso (con motivo e prossimo passo). */
+function VociGiro({ c }: { c: Completamento | undefined }) {
+  const voci = (c?.voci ?? []).filter((v) => v.esito)
+  if (!voci.length) return null
+  return (
+    <ul className="mt-1 space-y-0.5 border-l-2 border-border pl-2 text-xs">
+      {voci.map((v) =>
+        v.esito === "na" ? (
+          <li key={v.id} className="text-muted-foreground">
+            <span className="font-medium">N/A</span> · {v.testo}
+          </li>
+        ) : (
+          <li key={v.id}>
+            <span className="font-medium text-amber-700 dark:text-amber-300">In sospeso</span> · {v.testo}
+            <span className="text-muted-foreground">
+              {" "}
+              — {v.motivo} → {v.prossimo_passo}
+            </span>
+          </li>
+        ),
+      )}
+    </ul>
   )
 }

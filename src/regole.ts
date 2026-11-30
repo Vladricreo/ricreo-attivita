@@ -290,7 +290,8 @@ export const ESITI: Record<Esito, { label: string; descrizione: string; chip: st
 export function progresso(t: Task): number | null {
   const tot = t.n_sottotask + t.n_checklist
   if (!tot) return null
-  return (t.n_sottotask_fatte + t.n_checklist_fatte) / tot
+  // Voci della checklist: contano anche N/A e in sospeso (hanno una risposta).
+  return (t.n_sottotask_fatte + (t.n_checklist_risposte ?? t.n_checklist_fatte)) / tot
 }
 
 /**

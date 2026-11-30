@@ -7,7 +7,7 @@ import { messaggioErrore } from "../dati/api"
 import type { Task, VoceChecklist } from "../tipi"
 import { avviso } from "../ui/avvisi"
 import { Bottone } from "../ui/bottone"
-import { AreaTesto, Etichetta } from "../ui/campi"
+import { AreaTesto, Etichetta, Interruttore } from "../ui/campi"
 import { cn } from "../ui/cn"
 import { Dialogo } from "../ui/dialogo"
 import { Menu, MenuVoce } from "../ui/menu"
@@ -23,7 +23,7 @@ const risposta = (v: VoceChecklist) => !!v.fatta_at || !!v.esito
  * o in sospeso con motivo e prossimo passo.
  */
 export function Checklist({ t }: { t: Task }) {
-  const { api, ricarica } = useAttivita()
+  const { api, ricarica, azioni } = useAttivita()
   const [voci, setVoci] = useState<VoceChecklist[] | null>(null)
   const [nuova, setNuova] = useState("")
   const [sospesa, setSospesa] = useState<VoceChecklist | null>(null)
@@ -92,10 +92,14 @@ export function Checklist({ t }: { t: Task }) {
             <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
               <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(risposte / voci.length) * 100}%` }} />
             </span>
+            <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+              Si chiude solo con la checklist completa
+              <Interruttore attivo={t.checklist_obbligatoria} onCambia={(v) => void azioni.aggiorna(t.id, { checklist_obbligatoria: v })} />
+            </label>
           </>
         ) : null}
       </div>
-      {t.checklist_obbligatoria && voci.length ? <p className="-mt-1 mb-2 text-xs text-muted-foreground">Si chiude quando ogni voce è fatta, N/A o in sospeso.</p> : null}
+      {t.checklist_obbligatoria && voci.length ? <p className="-mt-1 mb-2 text-xs text-muted-foreground">Ogni voce va segnata fatta, N/A o in sospeso prima di completare.</p> : null}
       <div className="space-y-0.5">
         {voci.map((v, i) => (
           <VoceRiga
