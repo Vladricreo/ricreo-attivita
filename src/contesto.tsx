@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { creaApi, messaggioErrore, type Api, type Base } from "./dati/api"
 import { aggiungiGiorniIso, oggiIso, statoDiTipo, vociMancanti } from "./regole"
 import type { BozzaTask, Categoria, ConfigAttivita, Esito, ModificaTask, Notifica, Persona, Preferenze, Sottocategoria, Stato, Task } from "./tipi"
+import { ChecklistDaCompletare } from "./componenti/checklist-da-completare"
 import { PopupSolleciti } from "./componenti/solleciti"
 import { Avvisi, avviso } from "./ui/avvisi"
 import { ProviderSuggerimenti } from "./ui/suggerimento"
@@ -92,6 +93,8 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
   const [errore, setErrore] = useState<string | null>(null)
   const [richieste, setRichieste] = useState<Record<Richiesta, number>>({ tasks: 0, notifiche: 0 })
   const apertura = useRef<((id: string) => void) | null>(null)
+  // Attività che si è provato a completare con voci della checklist obbligatoria ancora senza risposta.
+  const [daCompletare, setDaCompletare] = useState<Task | null>(null)
   const configRef = useRef(config)
   configRef.current = config
 
@@ -283,10 +286,10 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
         if (t.conferma_tutti && me && t.assegnatari.some((x) => x.user_id === me && !x.fatto_at)) {
           return a.segnaMiaParte(t, true)
         }
-        // Checklist obbligatoria: senza una risposta per ogni voce non si chiude (lo controlla anche il database).
-        const mancano = vociMancanti(t)
-        if (mancano > 0) {
-          avviso.errore(mancano === 1 ? "Manca 1 voce della checklist: segnala fatta, N/A o in sospeso." : `Mancano ${mancano} voci della checklist: segna ognuna fatta, N/A o in sospeso.`)
+        // Checklist obbligatoria: senza una risposta per ogni voce non si chiude (lo controlla anche il database);
+        // si apre la finestra con le voci da segnare, che poi la completa.
+        if (vociMancanti(t) > 0) {
+          setDaCompletare(t)
           return false
         }
         ritocca(t.id, { stato_id: fatto() })
@@ -408,6 +411,7 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
       <ProviderSuggerimenti>
         {children}
         <PopupSolleciti />
+        <ChecklistDaCompletare t={daCompletare} onChiudi={() => setDaCompletare(null)} />
         <Avvisi />
       </ProviderSuggerimenti>
     </Ctx.Provider>

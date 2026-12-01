@@ -34,6 +34,7 @@ import { useAttivita } from "../contesto"
 import { messaggioErrore } from "../dati/api"
 import {
   aperta,
+  checklistBloccata,
   dataBreve,
   dataLunga,
   descriviRicorrenza,
@@ -187,8 +188,10 @@ function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
     </div>
   )
 
-  // Checklist obbligatoria incompleta: "completa" resta spento e dice quante voci mancano.
+  // Checklist obbligatoria incompleta: "completa" dice quante voci mancano e apre la finestra per segnarle.
   const mancanoVoci = fattaOra ? 0 : vociMancanti(t)
+  // Checklist del turno: impostazioni del giro e chiusura senza farla restano al manager.
+  const bloccata = checklistBloccata(t, me, io)
   const completa = (
     <div className="flex flex-wrap items-center gap-2">
       {mioTurno && !fattaOra ? (
@@ -199,7 +202,6 @@ function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
       <Bottone
         variante={fattaOra ? "secondario" : mioTurno ? "contorno" : "primario"}
         misura="sm"
-        disabled={mancanoVoci > 0}
         onClick={() => (fattaOra ? void azioni.riapri(t) : void azioni.completa(t))}
         className={cn(fattaOra && "text-emerald-700 dark:text-emerald-300")}
       >
@@ -207,8 +209,8 @@ function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
           ? "Completata · riapri"
           : mancanoVoci
             ? mancanoVoci === 1
-              ? "Manca 1 voce della checklist"
-              : `Mancano ${mancanoVoci} voci della checklist`
+              ? "Completa · manca 1 voce"
+              : `Completa · mancano ${mancanoVoci} voci`
             : t.ricorrenza_unita
               ? "Fatta, passa alla prossima"
               : mioTurno
@@ -222,7 +224,7 @@ function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
           </Bottone>
         </Suggerimento>
       ) : null}
-      {aperta(t) ? (
+      {aperta(t) && !bloccata ? (
         <Suggerimento testo="Non si fa più, o le cose sono andate diversamente">
           <Bottone variante="fantasma" misura="sm" className="text-muted-foreground" onClick={() => setChiusura(true)}>
             Chiudi senza farla
@@ -354,6 +356,13 @@ function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
         </Riga>
         {!t.padre_id ? (
           <Riga etichetta="Ripeti" icona={<Repeat />}>
+            {bloccata ? (
+              // Checklist del turno: la ripetizione la cambia solo il manager, qui si legge e basta.
+              <span className="flex min-h-8 items-center gap-1.5 px-2 text-sm">
+                {descriviRicorrenza(t.ricorrenza_unita, t.ricorrenza_intervallo, t.giorni_lavorativi) ?? "Mai"}
+                {t.ora_comparsa ? <span className="text-muted-foreground">· dalle {t.ora_comparsa.slice(0, 5)}</span> : null}
+              </span>
+            ) : (
             <SelettoreRicorrenza
               valore={{
                 ricorrenza_unita: t.ricorrenza_unita,
@@ -368,6 +377,7 @@ function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
               onCambia={(r) => void azioni.aggiorna(t.id, r)}
               trigger={<Chip vuoto={!t.ricorrenza_unita}>{descriviRicorrenza(t.ricorrenza_unita, t.ricorrenza_intervallo, t.giorni_lavorativi) ?? "Mai"}</Chip>}
             />
+            )}
           </Riga>
         ) : null}
         <Riga etichetta="Stima" icona={<Clock />}>

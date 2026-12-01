@@ -1,16 +1,17 @@
 "use client"
 
-import { Check, ChevronDown, ChevronUp, Ellipsis, Minus, Pause, Plus, X } from "lucide-react"
-import { useCallback, useEffect, useState } from "react"
+import { Check, ChevronDown, ChevronUp, Ellipsis, Lock, Minus, Pause, Pencil, Plus, Trash2, Undo2, X } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useAttivita } from "../contesto"
 import { messaggioErrore } from "../dati/api"
+import { checklistBloccata, oraRoma } from "../regole"
 import type { Task, VoceChecklist } from "../tipi"
 import { avviso } from "../ui/avvisi"
 import { Bottone } from "../ui/bottone"
 import { AreaTesto, Etichetta, Interruttore } from "../ui/campi"
 import { cn } from "../ui/cn"
 import { Dialogo } from "../ui/dialogo"
-import { Menu, MenuVoce } from "../ui/menu"
+import { Menu, MenuSeparatore, MenuVoce } from "../ui/menu"
 
 type Patch = Partial<Pick<VoceChecklist, "testo" | "fatta_at" | "ordine" | "esito" | "motivo" | "prossimo_passo">>
 
@@ -20,13 +21,17 @@ const risposta = (v: VoceChecklist) => !!v.fatta_at || !!v.esito
 /**
  * Checklist dentro l'attività (voci senza persone né date: per quelle ci sono le sottotask).
  * Le voci stanno in un ordine consigliato (riordinabile) e si chiudono come fatte, N/A ("non serve oggi")
- * o in sospeso con motivo e prossimo passo.
+ * o in sospeso con motivo e prossimo passo. Ogni voce è una riga grande da toccare (pensata per il telefono).
+ * Nelle checklist del turno chi non è manager può solo rispondere: voci e ordine li cambia il manager.
+ * `compatta`: solo le risposte (niente aggiunta né opzioni), per la finestra che si apre al completamento.
  */
-export function Checklist({ t }: { t: Task }) {
-  const { api, ricarica, azioni } = useAttivita()
+export function Checklist({ t, compatta, onConteggio }: { t: Task; compatta?: boolean; onConteggio?: (risposte: number, totale: number) => void }) {
+  const { api, ricarica, azioni, me, persona } = useAttivita()
   const [voci, setVoci] = useState<VoceChecklist[] | null>(null)
   const [nuova, setNuova] = useState("")
   const [sospesa, setSospesa] = useState<VoceChecklist | null>(null)
+  const bloccata = checklistBloccata(t, me, persona(me))
+  const struttura = !bloccata && !compatta
 
   const carica = useCallback(() => {
     api
@@ -37,6 +42,11 @@ export function Checklist({ t }: { t: Task }) {
 
   // Si ricarica anche quando cambiano i conteggi (modifiche di altri in tempo reale).
   useEffect(() => carica(), [carica, t.n_checklist, t.n_checklist_fatte, t.n_checklist_risposte])
+
+  const risposte = voci?.filter(risposta).length ?? 0
+  useEffect(() => {
+    if (voci) onConteggio?.(risposte, voci.length)
+  }, [voci, risposte, onConteggio])
 
   const azione = async (fn: () => Promise<unknown>) => {
     try {
@@ -77,30 +87,43 @@ export function Checklist({ t }: { t: Task }) {
   }
 
   if (!voci) return null
-  const risposte = voci.filter(risposta).length
   const adesso = () => new Date().toISOString()
+  if (!voci.length && !struttura) return null
 
   return (
     <section>
-      <div className="mb-2 flex items-center gap-2">
-        <h4 className="text-sm font-semibold">Checklist</h4>
-        {voci.length ? (
-          <>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {risposte}/{voci.length}
-            </span>
-            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-              <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(risposte / voci.length) * 100}%` }} />
-            </span>
-            <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-              Si chiude solo con la checklist completa
-              <Interruttore attivo={t.checklist_obbligatoria} onCambia={(v) => void azioni.aggiorna(t.id, { checklist_obbligatoria: v })} />
-            </label>
-          </>
-        ) : null}
-      </div>
-      {t.checklist_obbligatoria && voci.length ? <p className="-mt-1 mb-2 text-xs text-muted-foreground">Ogni voce va segnata fatta, N/A o in sospeso prima di completare.</p> : null}
-      <div className="space-y-0.5">
+      {!compatta ? (
+        <div className="mb-3 space-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h4 className="text-sm font-semibold">Checklist</h4>
+            {voci.length ? (
+              <span className={cn("text-xs font-medium tabular-nums", risposte === voci.length ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
+                {risposte} di {voci.length}
+              </span>
+            ) : null}
+            {voci.length ? (
+              <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+                {bloccata ? <Lock className="h-3.5 w-3.5" /> : null}
+                Si chiude solo con la checklist completa
+                <Interruttore attivo={t.checklist_obbligatoria} disabilitato={bloccata} onCambia={(v) => void azioni.aggiorna(t.id, { checklist_obbligatoria: v })} />
+              </label>
+            ) : null}
+          </div>
+          {voci.length ? (
+            <div className="h-2 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-300" style={{ width: `${(risposte / voci.length) * 100}%` }} />
+            </div>
+          ) : null}
+          {voci.length ? (
+            <p className="text-xs text-muted-foreground">
+              Tocca una voce quando è fatta. Con <Ellipsis className="inline h-3.5 w-3.5 align-text-bottom" /> la segni N/A (non serve oggi) o in sospeso con motivo e
+              prossimo passo.{t.checklist_obbligatoria ? " Per completare l'attività serve una risposta su ogni voce." : ""}
+              {bloccata ? " Le voci e il loro ordine li cambia solo un manager." : ""}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="space-y-1.5">
         {voci.map((v, i) => (
           <VoceRiga
             key={v.id}
@@ -108,12 +131,13 @@ export function Checklist({ t }: { t: Task }) {
             numero={voci.length > 1 ? i + 1 : null}
             primo={i === 0}
             ultimo={i === voci.length - 1}
+            struttura={struttura}
             onSpunta={() => (v.fatta_at ? modifica(v, { fatta_at: null }) : modifica(v, { fatta_at: adesso() }, { fatta_at: adesso(), esito: null, motivo: null, prossimo_passo: null }))}
             onNa={() => modifica(v, { esito: "na", motivo: null, prossimo_passo: null }, { esito: "na", motivo: null, prossimo_passo: null, fatta_at: null })}
             onSospesa={() => setSospesa(v)}
             onTogliEsito={() => modifica(v, { esito: null })}
             onSposta={(verso) => sposta(i, verso)}
-            onTesto={(testo) => void azione(() => api.modificaVoce(v.id, { testo }))}
+            onTesto={(testo) => modifica(v, { testo })}
             onElimina={() => {
               setVoci((l) => l?.filter((x) => x.id !== v.id) ?? l)
               void azione(() => api.eliminaVoce(v.id))
@@ -121,16 +145,21 @@ export function Checklist({ t }: { t: Task }) {
           />
         ))}
       </div>
-      <div className="mt-1 flex items-center gap-2">
-        <Plus className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <input
-          value={nuova}
-          onChange={(e) => setNuova(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && aggiungi()}
-          placeholder="Aggiungi una voce"
-          className="h-8 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 text-sm outline-hidden hover:border-border focus:border-input focus:bg-background focus:ring-1 focus:ring-ring"
-        />
-      </div>
+      {struttura ? (
+        <div className="mt-1.5 flex items-center gap-3 rounded-xl border border-dashed border-border px-3 py-1 transition-colors focus-within:border-primary/60 focus-within:bg-background hover:border-muted-foreground/40">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-muted-foreground/30 text-muted-foreground">
+            <Plus className="h-4 w-4" />
+          </span>
+          <input
+            value={nuova}
+            onChange={(e) => setNuova(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && aggiungi()}
+            placeholder="Aggiungi una voce"
+            // 16px su telefono: sotto, iPhone ingrandisce la pagina quando si tocca il campo.
+            className="h-10 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground sm:text-sm"
+          />
+        </div>
+      ) : null}
       <DialogoSospesa
         v={sospesa}
         onChiudi={() => setSospesa(null)}
@@ -143,12 +172,38 @@ export function Checklist({ t }: { t: Task }) {
   )
 }
 
-/** Riga di una voce: numero, casella (fatta / N/A / in sospeso), testo modificabile, frecce, menu, elimina. */
+/** Pallino della voce: numero se è da fare, spunta se fatta, trattino se N/A, pausa se in sospeso. */
+function Pallino({ v, numero }: { v: VoceChecklist; numero: number | null }) {
+  const na = v.esito === "na"
+  const sospesa = v.esito === "sospesa"
+  return (
+    <span
+      className={cn(
+        "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold tabular-nums transition-colors",
+        v.fatta_at
+          ? "border-emerald-500 bg-emerald-500 text-white"
+          : na
+            ? "border-muted-foreground/30 bg-muted text-muted-foreground"
+            : sospesa
+              ? "border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+              : "border-muted-foreground/35 text-muted-foreground group-hover:border-primary group-hover:text-primary",
+      )}
+    >
+      {v.fatta_at ? <Check className="h-4 w-4" strokeWidth={3} /> : na ? <Minus className="h-4 w-4" /> : sospesa ? <Pause className="h-3.5 w-3.5" /> : numero}
+    </span>
+  )
+}
+
+/**
+ * Riga di una voce: tutta la riga (pallino e testo) segna fatta / da fare; il menu ⋯ dà N/A e in sospeso e,
+ * a chi può cambiare la checklist, modifica del testo, spostamento ed eliminazione. Il testo va a capo intero.
+ */
 function VoceRiga({
   v,
   numero,
   primo,
   ultimo,
+  struttura,
   onSpunta,
   onNa,
   onSospesa,
@@ -161,6 +216,8 @@ function VoceRiga({
   numero: number | null
   primo: boolean
   ultimo: boolean
+  /** Si possono cambiare testo, ordine e voci (non è una checklist del turno bloccata). */
+  struttura: boolean
   onSpunta: () => void
   onNa: () => void
   onSospesa: () => void
@@ -169,81 +226,159 @@ function VoceRiga({
   onTesto: (s: string) => void
   onElimina: () => void
 }) {
+  const [inModifica, setInModifica] = useState(false)
   const [testo, setTesto] = useState(v.testo)
+  const area = useRef<HTMLTextAreaElement | null>(null)
+  // Esc annulla: il blur che arriva quando il campo sparisce non deve salvare.
+  const annullato = useRef(false)
   useEffect(() => setTesto(v.testo), [v.testo])
+  // Il menu, chiudendosi, rimette il fuoco sul suo bottone: il campo lo prende subito dopo.
+  useEffect(() => {
+    if (!inModifica) return
+    annullato.current = false
+    const id = window.setTimeout(() => {
+      const el = area.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(el.value.length, el.value.length)
+    }, 60)
+    return () => window.clearTimeout(id)
+  }, [inModifica])
+
+  const salva = () => {
+    if (annullato.current) return
+    const s = testo.trim()
+    if (s && s !== v.testo) onTesto(s)
+    else setTesto(v.testo)
+    setInModifica(false)
+  }
+  const fatta = !!v.fatta_at
   const na = v.esito === "na"
   const sospesa = v.esito === "sospesa"
-  const comando = "rounded p-1.5 text-muted-foreground hover:text-foreground disabled:opacity-30 sm:p-1 sm:opacity-0 sm:group-hover:opacity-100"
+  const nuova = v.id.startsWith("tmp-")
+
   return (
-    <div className="group rounded-md px-1 hover:bg-accent/40">
-      <div className="flex items-center gap-2">
-        {numero != null ? <span className="w-4 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{numero}.</span> : null}
+    <div
+      className={cn(
+        "group flex items-start gap-1 rounded-xl border pr-1 transition-colors",
+        fatta
+          ? "border-emerald-500/25 bg-emerald-500/5"
+          : sospesa
+            ? "border-amber-500/35 bg-amber-500/5"
+            : na
+              ? "border-border/60 bg-muted/40"
+              : "border-border bg-background hover:border-primary/40",
+      )}
+    >
+      {inModifica ? (
+        <div className="flex min-w-0 flex-1 items-start gap-3 py-2 pl-3">
+          <Pallino v={v} numero={numero} />
+          <AreaTesto
+            ref={area}
+            data-esc-annulla
+            dettatura={false}
+            value={testo}
+            maxLength={500}
+            righeMax={8}
+            onChange={(e) => setTesto(e.target.value)}
+            onBlur={salva}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault()
+                salva()
+              } else if (e.key === "Escape") {
+                annullato.current = true
+                setTesto(v.testo)
+                setInModifica(false)
+              }
+            }}
+            className="-my-1 py-1 text-base sm:text-sm"
+          />
+        </div>
+      ) : (
         <button
           type="button"
           onClick={onSpunta}
-          className={cn(
-            "relative flex h-4 w-4 shrink-0 items-center justify-center rounded border after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-['']",
-            v.fatta_at
-              ? "border-emerald-500 bg-emerald-500 text-white"
-              : na
-                ? "border-muted-foreground/40 bg-muted text-muted-foreground"
-                : sospesa
-                  ? "border-amber-500 bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                  : "border-muted-foreground/40 hover:border-primary",
-          )}
-          aria-label={v.fatta_at ? "Segna da fare" : "Segna fatta"}
+          disabled={nuova}
+          aria-pressed={fatta}
+          className="flex min-h-12 min-w-0 flex-1 items-start gap-3 rounded-xl py-2.5 pl-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait"
         >
-          {v.fatta_at ? <Check className="h-3 w-3" /> : na ? <Minus className="h-3 w-3" /> : sospesa ? <Pause className="h-2.5 w-2.5" /> : null}
+          <Pallino v={v} numero={numero} />
+          <span className="min-w-0 flex-1 pt-0.5">
+            <span
+              className={cn(
+                "block whitespace-pre-wrap break-words text-[15px] leading-snug sm:text-sm",
+                fatta && "text-muted-foreground line-through decoration-muted-foreground/40",
+                na && "text-muted-foreground",
+              )}
+            >
+              {v.testo}
+            </span>
+            {fatta ? (
+              <span className="mt-1 block text-xs text-emerald-700 dark:text-emerald-400">Fatta alle {oraRoma(v.fatta_at!)}</span>
+            ) : na ? (
+              <span className="mt-1 block text-xs text-muted-foreground">N/A · non serve oggi</span>
+            ) : sospesa ? (
+              <span className="mt-1 block text-xs">
+                <span className="font-medium text-amber-700 dark:text-amber-300">In sospeso</span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {v.motivo} → {v.prossimo_passo}
+                </span>
+              </span>
+            ) : null}
+          </span>
         </button>
-        <input
-          value={testo}
-          onChange={(e) => setTesto(e.target.value)}
-          onBlur={() => testo.trim() && testo.trim() !== v.testo && onTesto(testo.trim())}
-          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          className={cn("h-7 min-w-0 flex-1 bg-transparent text-sm outline-hidden", (v.fatta_at || na) && "text-muted-foreground line-through")}
-        />
-        {na ? <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">N/A</span> : null}
-        {sospesa ? <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">In sospeso</span> : null}
-        <button type="button" onClick={() => onSposta(-1)} disabled={primo} className={comando} aria-label="Sposta su">
-          <ChevronUp className="h-3.5 w-3.5" />
-        </button>
-        <button type="button" onClick={() => onSposta(1)} disabled={ultimo} className={comando} aria-label="Sposta giù">
-          <ChevronDown className="h-3.5 w-3.5" />
-        </button>
-        <Menu
-          trigger={
-            <button type="button" className={comando} aria-label="Altre risposte">
-              <Ellipsis className="h-3.5 w-3.5" />
-            </button>
-          }
-        >
-          {na ? (
-            <MenuVoce onSeleziona={onTogliEsito}>
-              <X /> Togli N/A
-            </MenuVoce>
-          ) : (
-            <MenuVoce onSeleziona={onNa}>
-              <Minus /> Non serve oggi (N/A)
-            </MenuVoce>
-          )}
-          <MenuVoce onSeleziona={onSospesa}>
-            <Pause /> {sospesa ? "Modifica sospeso…" : "In sospeso…"}
+      )}
+      <Menu
+        trigger={
+          <button
+            type="button"
+            disabled={nuova}
+            className="mt-1.5 rounded-lg p-2.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30 sm:p-2"
+            aria-label="Altre risposte e opzioni della voce"
+          >
+            <Ellipsis className="h-4 w-4" />
+          </button>
+        }
+      >
+        <MenuVoce onSeleziona={onSpunta}>{fatta ? <><Undo2 /> Segna da fare</> : <><Check /> Fatta</>}</MenuVoce>
+        {na ? (
+          <MenuVoce onSeleziona={onTogliEsito}>
+            <X /> Togli N/A
           </MenuVoce>
-          {sospesa ? (
-            <MenuVoce onSeleziona={onTogliEsito}>
-              <X /> Togli sospeso
+        ) : (
+          <MenuVoce onSeleziona={onNa}>
+            <Minus /> Non serve oggi (N/A)
+          </MenuVoce>
+        )}
+        <MenuVoce onSeleziona={onSospesa}>
+          <Pause /> {sospesa ? "Modifica sospeso…" : "In sospeso…"}
+        </MenuVoce>
+        {sospesa ? (
+          <MenuVoce onSeleziona={onTogliEsito}>
+            <X /> Togli sospeso
+          </MenuVoce>
+        ) : null}
+        {struttura ? (
+          <>
+            <MenuSeparatore />
+            <MenuVoce onSeleziona={() => setInModifica(true)}>
+              <Pencil /> Modifica testo
             </MenuVoce>
-          ) : null}
-        </Menu>
-        <button type="button" onClick={onElimina} className="rounded p-1.5 text-muted-foreground hover:text-destructive sm:p-1 sm:opacity-0 sm:group-hover:opacity-100" aria-label="Togli voce">
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </div>
-      {sospesa ? (
-        <button type="button" onClick={onSospesa} className={cn("mb-1 block text-left text-xs text-amber-700 hover:underline dark:text-amber-300", numero != null ? "pl-12" : "pl-6")}>
-          {v.motivo} <span className="text-muted-foreground">→</span> {v.prossimo_passo}
-        </button>
-      ) : null}
+            <MenuVoce onSeleziona={() => onSposta(-1)} disabilitata={primo}>
+              <ChevronUp /> Sposta su
+            </MenuVoce>
+            <MenuVoce onSeleziona={() => onSposta(1)} disabilitata={ultimo}>
+              <ChevronDown /> Sposta giù
+            </MenuVoce>
+            <MenuSeparatore />
+            <MenuVoce onSeleziona={onElimina} distruttiva>
+              <Trash2 /> Togli voce
+            </MenuVoce>
+          </>
+        ) : null}
+      </Menu>
     </div>
   )
 }

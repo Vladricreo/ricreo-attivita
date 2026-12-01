@@ -92,6 +92,10 @@ export function Pannello({
             className,
           )}
           onOpenAutoFocus={(e) => e.preventDefault()}
+          // Esc dentro un campo che lo usa per annullare (attributo data-esc-annulla) non chiude il pannello.
+          onEscapeKeyDown={(e) => {
+            if ((document.activeElement as HTMLElement | null)?.closest("[data-esc-annulla]")) e.preventDefault()
+          }}
         >
           <D.Title className="sr-only">{titolo}</D.Title>
           <D.Description className="sr-only">Dettaglio dell&apos;attività</D.Description>

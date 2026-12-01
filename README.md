@@ -19,6 +19,10 @@ preventivatore): una task assegnata da Inventory a una persona la vede anche in 
   checklist completa" l'attività non si completa finché una voce è senza risposta (controllo nel database).
   Le ricorrenti possono avere un'**ora di comparsa** (es. dalle 08:00). Ogni giro chiuso tiene le voci nello
   storico (`completamenti.voci`); al giro dopo ripartono vuote, e annullare il completamento le rimette com'erano.
+  Ogni voce è una riga grande da toccare (pallino numerato, testo intero, menu ⋯ per N/A e in sospeso). Con l'opzione
+  attiva chi fa l'attività risponde e basta: aggiungere, togliere, riscrivere o spostare voci, spegnere l'opzione,
+  cambiare la ripetizione o chiuderla senza farla restano a chi l'ha creata, admin e manager (trigger nel database).
+  Provare a completarla con voci senza risposta apre una finestra con le voci da segnare, che poi la completa.
 - **Giorni lavorativi e niente arretrati**: le giornaliere possono cadere solo dal lunedì al venerdì, feste nazionali
   escluse (`giorni_lavorativi`). Con "se resta aperta, riparte da capo" (`senza_arretrati`) un giro non chiuso non resta
   tra le scadute: `tasks.rinnova_giri()`, chiamata da un job con la secret key (oggi il giro del Planner, ogni ora), lo

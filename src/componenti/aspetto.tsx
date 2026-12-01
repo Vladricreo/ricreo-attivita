@@ -209,8 +209,8 @@ export function SpuntaCompleta({
       ? `In attesa di: ${inAttesa}`
       : mancano
         ? mancano === 1
-          ? "Manca 1 voce della checklist"
-          : `Mancano ${mancano} voci della checklist`
+          ? "Completa · manca 1 voce da segnare"
+          : `Completa · mancano ${mancano} voci da segnare`
       : t.conferma_tutti
         ? miaFatta
           ? "Hai fatto la tua parte (tocca agli altri)"

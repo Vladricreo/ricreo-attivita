@@ -469,5 +469,29 @@ await comeServer(`select tasks.rinnova_giri() n`)
 const finitaDopo = (await q(`select scadenza::text s, (select count(*)::int from tasks.giri_non_chiusi g where g.task_id = t.id) n from tasks.task t where id = $1`, [finita]))[0]
 ok(finitaDopo.s === "2026-03-02" && finitaDopo.n === 0, "oltre la fine della ricorrenza non riparte: resta aperta com'è")
 
+console.log("Checklist del turno bloccata")
+const bl = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{
+  titolo: "Blocco", scadenza: "2030-06-10", ricorrenza_unita: "day", ricorrenza_intervallo: 1, checklist_obbligatoria: true,
+  checklist: ["Uno", "Due"], assegnatari: [U.dario],
+}]))[0].id)
+const vBl = await q(`select id from tasks.checklist where task_id = $1 order by ordine`, [bl])
+ok((await come("dario", () => errore(() => q(`update tasks.checklist set fatta_at = now() where id = $1`, [vBl[0].id])))) === null, "chi la fa spunta le voci")
+ok((await come("dario", () => errore(() => q(`update tasks.checklist set esito = 'na' where id = $1`, [vBl[1].id])))) === null, "e le segna N/A")
+ok(/solo un manager/.test(await come("dario", () => errore(() => q(`insert into tasks.checklist (task_id, testo, ordine) values ($1, 'Tre', 3)`, [bl]))) ?? ""), "non aggiunge voci")
+ok(/solo un manager/.test(await come("dario", () => errore(() => q(`delete from tasks.checklist where id = $1`, [vBl[0].id]))) ?? ""), "non toglie voci")
+ok(/solo un manager/.test(await come("dario", () => errore(() => q(`update tasks.checklist set ordine = 9 where id = $1`, [vBl[0].id]))) ?? ""), "non le sposta")
+ok(/solo un manager/.test(await come("dario", () => errore(() => q(`update tasks.checklist set testo = 'Altro' where id = $1`, [vBl[0].id]))) ?? ""), "non le riscrive")
+ok(/solo un manager/.test(await come("dario", () => errore(() => q(`update tasks.task set checklist_obbligatoria = false where id = $1`, [bl]))) ?? ""), "non spegne l'obbligo")
+ok(/solo un manager/.test(await come("dario", () => errore(() => q(`update tasks.task set ricorrenza_intervallo = 2 where id = $1`, [bl]))) ?? ""), "non cambia la ripetizione")
+ok(/solo un manager/.test(await come("dario", () => errore(() => q(`update tasks.task set archiviata_at = now() where id = $1`, [bl]))) ?? ""), "non la chiude senza farla")
+ok((await come("dario", () => errore(() => q(`update tasks.task set priorita = 'alta' where id = $1`, [bl])))) === null, "il resto lo cambia come prima")
+ok((await come("dario", () => errore(() => q(`select tasks.completa($1)`, [bl])))) === null, "con tutte le risposte la completa")
+ok((await come("carla", () => errore(() => q(`update tasks.checklist set ordine = 9 where id = $1`, [vBl[0].id])))) === null, "il manager che lo segue sposta le voci")
+ok((await come("anna", () => errore(() => q(`insert into tasks.checklist (task_id, testo, ordine) values ($1, 'Tre', 3)`, [bl])))) === null, "l'admin aggiunge voci")
+const mia = await come("dario", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Mia", scadenza: "2030-06-10", ricorrenza_unita: "day", ricorrenza_intervallo: 1, checklist_obbligatoria: true, checklist: ["Uno"] }]))[0].id)
+ok((await come("dario", () => errore(() => q(`insert into tasks.checklist (task_id, testo, ordine) values ($1, 'Due', 2)`, [mia])))) === null, "sulle sue, chi l'ha creata cambia tutto")
+const libera2 = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Libera", checklist: ["Uno"], assegnatari: [U.dario] }]))[0].id)
+ok((await come("dario", () => errore(() => q(`insert into tasks.checklist (task_id, testo, ordine) values ($1, 'Due', 2)`, [libera2])))) === null, "senza obbligo la checklist resta libera")
+
 console.log(errori ? `\n${errori} controlli falliti` : "\nTutto ok")
 process.exit(errori ? 1 : 0)

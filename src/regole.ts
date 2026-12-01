@@ -402,6 +402,13 @@ export const primoNome = (nome: string | null | undefined) => (nome ?? "").trim(
 export const eAdmin = (p: Persona | undefined | null) => !!p?.ruoli.includes("Admin")
 export const eManager = (p: Persona | undefined | null) => !!p?.ruoli.includes("Manager")
 
+/**
+ * Checklist del turno (checklist obbligatoria) che questa persona può solo compilare: voci, ordine e impostazioni
+ * del giro li cambiano chi l'ha creata, gli admin e i manager (come tasks_private.puo_eliminare nel database).
+ */
+export const checklistBloccata = (t: Pick<Task, "checklist_obbligatoria" | "creato_da">, me: string | null, io: Persona | undefined | null) =>
+  t.checklist_obbligatoria && t.creato_da !== me && !eAdmin(io) && !eManager(io)
+
 export function plurale(n: number, uno: string, molti: string) {
   return `${n} ${n === 1 ? uno : molti}`
 }

@@ -20,7 +20,7 @@ import { useState } from "react"
 import { colore } from "../colori"
 import { useAttivita } from "../contesto"
 import { messaggioErrore } from "../dati/api"
-import { aggiungiGiorniIso, aperta, giornoSettimana, oggiIso, ORDINE_PRIORITA, PRIORITA } from "../regole"
+import { aggiungiGiorniIso, aperta, checklistBloccata, giornoSettimana, oggiIso, ORDINE_PRIORITA, PRIORITA } from "../regole"
 import type { BozzaTask, Task } from "../tipi"
 import { avviso } from "../ui/avvisi"
 import { Bottone } from "../ui/bottone"
@@ -50,6 +50,8 @@ export async function duplicaTask(ctx: ReturnType<typeof useAttivita>, t: Task):
       preavviso_giorni: t.preavviso_giorni,
       ora_comparsa: t.ora_comparsa,
       checklist_obbligatoria: t.checklist_obbligatoria,
+      giorni_lavorativi: t.giorni_lavorativi,
+      senza_arretrati: t.senza_arretrati,
       personale: t.personale,
       in_sequenza: t.in_sequenza,
       conferma_tutti: t.conferma_tutti,
@@ -199,7 +201,8 @@ export function MenuAzioniTask({ t, onApri, className }: { t: Task; onApri?: () 
         <MenuVoce onSeleziona={() => void azioni.disarchivia(t)}>
           <Archive /> Riporta tra le attività
         </MenuVoce>
-      ) : (
+      ) : checklistBloccata(t, me, ctx.persona(me)) ? null : (
+        // Checklist del turno: chiuderla senza farla resta al manager.
         <MenuVoce onSeleziona={() => setChiusura(true)}>
           <Archive /> Chiudi senza farla…
         </MenuVoce>
