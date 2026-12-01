@@ -76,7 +76,7 @@ export function RigaTask({
   const { azioni } = useAttivita()
   const [aperta, setAperta] = useState(false)
   const scad = testoScadenza(t)
-  const ric = descriviRicorrenza(t.ricorrenza_unita, t.ricorrenza_intervallo)
+  const ric = descriviRicorrenza(t.ricorrenza_unita, t.ricorrenza_intervallo, t.giorni_lavorativi)
   const haSotto = !!sottotask?.length
   const fattaOra = fatta(t)
 

@@ -88,6 +88,8 @@ export function Storico({ t }: { t: Task }) {
         return `ha mandato ${d.forte ? "un sollecito forte" : "un promemoria"} a ${nome(d.persona)}`
       case "allegato":
         return `ha aggiunto ${d.nome ?? "un file"}${suSotto}`
+      case "giro_non_chiuso":
+        return `il giro del ${data(d.scadenza)} è rimasto aperto: riparte da capo il ${data(d.prossima)}`
       default:
         return v.azione
     }

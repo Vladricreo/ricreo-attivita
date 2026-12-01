@@ -19,6 +19,10 @@ preventivatore): una task assegnata da Inventory a una persona la vede anche in 
   checklist completa" l'attività non si completa finché una voce è senza risposta (controllo nel database).
   Le ricorrenti possono avere un'**ora di comparsa** (es. dalle 08:00). Ogni giro chiuso tiene le voci nello
   storico (`completamenti.voci`); al giro dopo ripartono vuote, e annullare il completamento le rimette com'erano.
+- **Giorni lavorativi e niente arretrati**: le giornaliere possono cadere solo dal lunedì al venerdì, feste nazionali
+  escluse (`giorni_lavorativi`). Con "se resta aperta, riparte da capo" (`senza_arretrati`) un giro non chiuso non resta
+  tra le scadute: `tasks.rinnova_giri()`, chiamata da un job con la secret key (oggi il giro del Planner, ogni ora), lo
+  salva in `tasks.giri_non_chiusi` con le voci com'erano e lo fa ripartire vuoto dal giro successivo (ferie, assenze).
 - **Chat** per attività in tempo reale: @menzioni, risposte, reazioni, foto incollate/trascinate/scattate,
   "sta scrivendo", non letti. Foto e file nel bucket privato `tasks` (le foto si rimpiccioliscono prima).
 - **Notifiche** per persona nell'app della categoria (o in tutte le sue se non usa quell'app).

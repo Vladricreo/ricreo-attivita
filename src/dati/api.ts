@@ -7,6 +7,7 @@ import type {
   Collegamento,
   Commento,
   Completamento,
+  GiroNonChiuso,
   ManagerPersona,
   ModificaTask,
   Notifica,
@@ -289,6 +290,12 @@ export function creaApi(sb: SupabaseClient<any, any, any>) {
       return ok(
         await db().from("v_completamenti").select("*").gte("completata_at", da).order("completata_at", { ascending: false }).limit(5000),
       ) as Completamento[]
+    },
+    /** Giri delle ricorrenti "senza arretrati" rimasti aperti, dal giorno `da` (yyyy-mm-dd) in poi. */
+    async giriNonChiusi(da: string): Promise<GiroNonChiuso[]> {
+      return ok(
+        await db().from("giri_non_chiusi").select("*").gte("scadenza", da).order("scadenza", { ascending: false }).limit(5000),
+      ) as GiroNonChiuso[]
     },
     async completamentiDi(taskId: string): Promise<Completamento[]> {
       return ok(await db().from("v_completamenti").select("*").eq("task_id", taskId).order("completata_at", { ascending: false }).limit(200)) as Completamento[]

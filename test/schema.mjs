@@ -413,5 +413,61 @@ ok(!daGoogle.errore && daGoogle.fatta === undefined && daGoogle.titolo === "Pome
 const tolta = (await come("anna", () => q(`update tasks.task set ricorrenza_unita = null, ricorrenza_intervallo = null where id = $1 returning ora_comparsa`, [libera])))[0]
 ok(tolta.ora_comparsa === null, "togliere la ricorrenza toglie l'ora di comparsa")
 
+console.log("Giorni lavorativi e giri senza arretrati")
+const feste = (await q(`select d::text, tasks_private.festa_nazionale(d) f, tasks_private.giorno_lavorativo(d) l from unnest($1::date[]) d`, [["2026-04-06", "2027-03-29", "2026-12-08", "2026-10-04", "2025-10-04", "2026-12-07", "2026-12-05"]]))
+const f = Object.fromEntries(feste.map((r) => [r.d, r]))
+ok(f["2026-04-06"].f && f["2027-03-29"].f, "Pasquetta 2026 e 2027 sono feste")
+ok(f["2026-12-08"].f && !f["2026-12-08"].l, "l'Immacolata non è lavorativa")
+ok(f["2026-10-04"].f && !f["2025-10-04"].f, "il 4 ottobre è festa dal 2026")
+ok(f["2026-12-07"].l && !f["2026-12-05"].l, "lunedì lavorativo, sabato no")
+const lav = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{
+  titolo: "Mattina lavorativa", scadenza: "2026-12-08", ricorrenza_unita: "day", ricorrenza_intervallo: 1, giorni_lavorativi: true,
+}]))[0].id)
+const lavV = (await come("anna", () => q(`select scadenza::text s, giorni_lavorativi g from tasks.v_task where id = $1`, [lav])))[0]
+ok(lavV.s === "2026-12-09" && lavV.g === true, `scadenza in un giorno di festa: passa al primo lavorativo (${JSON.stringify(lavV)})`)
+await come("anna", () => q(`update tasks.task set scadenza = $2 where id = $1`, [lav, oggiDb]))
+await come("anna", () => q(`select tasks.completa($1)`, [lav]))
+const lavDopo = (await come("anna", () => q(`select scadenza > $2::date dopo, tasks_private.giorno_lavorativo(scadenza) l from tasks.task where id = $1`, [lav, oggiDb])))[0]
+ok(lavDopo.dopo && lavDopo.l, "fatta oggi: il giro dopo cade in un giorno lavorativo")
+const sett = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Settimanale", scadenza: "2026-12-07", ricorrenza_unita: "week", ricorrenza_intervallo: 1, giorni_lavorativi: true, senza_arretrati: true }]))[0].id)
+const settV = (await come("anna", () => q(`select giorni_lavorativi g, senza_arretrati a from tasks.task where id = $1`, [sett])))[0]
+ok(!settV.g && settV.a, "giorni lavorativi solo sulle giornaliere, senza arretrati su tutte le ricorrenti")
+const unaSola = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Una sola", scadenza: "2026-12-07", senza_arretrati: true }]))[0].id)
+ok(!(await come("anna", () => q(`select senza_arretrati a from tasks.task where id = $1`, [unaSola])))[0].a, "senza arretrati solo sulle ricorrenti")
+
+const tz = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{
+  titolo: "Turno", scadenza: "2026-03-02", ricorrenza_unita: "day", ricorrenza_intervallo: 1, giorni_lavorativi: true, senza_arretrati: true,
+  ora_comparsa: "08:00", checklist_obbligatoria: true, checklist: ["Scarica", "Riordina", "Pulisci"], assegnatari: [U.dario],
+  sottotask: [{ titolo: "Passo", assegnatari: [U.dario] }],
+}]))[0].id)
+const vociTz = await come("dario", () => q(`select id from tasks.checklist where task_id = $1 order by ordine`, [tz]))
+await come("dario", () => q(`update tasks.checklist set fatta_at = now() where id = $1`, [vociTz[0].id]))
+await come("dario", () => q(`update tasks.checklist set esito = 'na' where id = $1`, [vociTz[1].id]))
+const passoTz = (await q(`select id from tasks.task where padre_id = $1`, [tz]))[0].id
+await come("dario", () => q(`select tasks.completa($1)`, [passoTz]))
+ok(!!(await come("dario", () => errore(() => q(`select tasks.rinnova_giri()`)))), "rinnova_giri: non la chiama un utente")
+const nRinnovate = (await comeServer(`select tasks.rinnova_giri() n`))[0].n
+const tzDopo = (await q(`select scadenza::text s, (select tasks_private.primo_lavorativo(tasks_private.oggi()))::text atteso from tasks.task where id = $1`, [tz]))[0]
+ok(nRinnovate >= 1 && tzDopo.s === tzDopo.atteso, `giro rimasto aperto: riparte dal primo giorno lavorativo da oggi (${nRinnovate} · ${tzDopo.s})`)
+const nc = await come("anna", () => q(`select scadenza::text s, voci from tasks.giri_non_chiusi where task_id = $1`, [tz]))
+const vNc = nc[0]?.voci ?? []
+ok(nc.length === 1 && nc[0].s === "2026-03-02" && vNc.length === 3 && !!vNc[0].fatta_at && vNc[1].esito === "na" && !vNc[2].fatta_at && !vNc[2].esito,
+  `il giro non chiuso resta registrato con le voci com'erano (${JSON.stringify(nc.map((x) => x.s))})`)
+const pulite = await q(`select count(*)::int n from tasks.checklist where task_id = $1 and (fatta_at is not null or esito is not null)`, [tz])
+const passoDopo = (await q(`select tasks_private.tipo_stato(stato_id) tipo from tasks.task where id = $1`, [passoTz]))[0]
+ok(pulite[0].n === 0 && passoDopo.tipo !== "fatto", "voci e sottotask ripartono da capo")
+ok((await q(`select count(*)::int n from tasks.completamenti where task_id = $1`, [tz]))[0].n === 0, "un giro non chiuso non conta come completamento")
+const stNc = await come("anna", () => q(`select attore, dettagli from tasks.storico where task_id = $1 and azione = 'giro_non_chiuso'`, [tz]))
+ok(stNc.length === 1 && stNc[0].attore === null && stNc[0].dettagli.scadenza === "2026-03-02", "nello storico: giro non chiuso, dal sistema")
+ok((await come("elena", () => q(`select id from tasks.giri_non_chiusi where task_id = $1`, [tz]))).length === 0, "chi non vede l'attività non vede i giri non chiusi")
+ok((await come("dario", () => q(`select id from tasks.giri_non_chiusi where task_id = $1`, [tz]))).length === 1, "chi la fa li vede")
+ok((await comeServer(`select tasks.rinnova_giri() n`))[0].n === 0, "giro già rinnovato: al passaggio dopo non si tocca")
+const finita = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{
+  titolo: "Finita", scadenza: "2026-03-02", ricorrenza_unita: "day", ricorrenza_intervallo: 1, ricorrenza_fine: "2026-03-03", senza_arretrati: true,
+}]))[0].id)
+await comeServer(`select tasks.rinnova_giri() n`)
+const finitaDopo = (await q(`select scadenza::text s, (select count(*)::int from tasks.giri_non_chiusi g where g.task_id = t.id) n from tasks.task t where id = $1`, [finita]))[0]
+ok(finitaDopo.s === "2026-03-02" && finitaDopo.n === 0, "oltre la fine della ricorrenza non riparte: resta aperta com'è")
+
 console.log(errori ? `\n${errori} controlli falliti` : "\nTutto ok")
 process.exit(errori ? 1 : 0)

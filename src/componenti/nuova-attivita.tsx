@@ -225,12 +225,14 @@ export function NuovaAttivita({
               ricorrenza_fine: d.ricorrenza_fine ?? null,
               preavviso_giorni: d.preavviso_giorni ?? null,
               ora_comparsa: d.ora_comparsa ?? null,
+              giorni_lavorativi: d.giorni_lavorativi ?? false,
+              senza_arretrati: d.senza_arretrati ?? false,
             }}
             scadenza={d.scadenza ?? null}
             onCambia={(r) => cambia(r)}
             trigger={
               <Chip className="border-border" vuoto={!d.ricorrenza_unita}>
-                <Repeat /> {descriviRicorrenza(d.ricorrenza_unita ?? null, d.ricorrenza_intervallo ?? null) ?? "Ripeti"}
+                <Repeat /> {descriviRicorrenza(d.ricorrenza_unita ?? null, d.ricorrenza_intervallo ?? null, d.giorni_lavorativi) ?? "Ripeti"}
               </Chip>
             }
           />

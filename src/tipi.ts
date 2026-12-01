@@ -120,6 +120,10 @@ export type Task = {
   checklist_obbligatoria: boolean
   /** Voci della checklist con una risposta (fatte, N/A o in sospeso). */
   n_checklist_risposte: number
+  /** Giornaliere: solo dal lunedì al venerdì, escluse le feste nazionali. */
+  giorni_lavorativi: boolean
+  /** Ricorrenti: un giro non chiuso entro la scadenza riparte da capo al giro dopo (niente arretrati). */
+  senza_arretrati: boolean
 }
 
 /** Campi modificabili direttamente (update sulla tabella). */
@@ -142,6 +146,8 @@ export type ModificaTask = Partial<
     | "preavviso_giorni"
     | "ora_comparsa"
     | "checklist_obbligatoria"
+    | "giorni_lavorativi"
+    | "senza_arretrati"
     | "personale"
     | "in_sequenza"
     | "conferma_tutti"
@@ -180,6 +186,8 @@ export type BozzaTask = {
   preavviso_giorni?: number | null
   ora_comparsa?: string | null
   checklist_obbligatoria?: boolean
+  giorni_lavorativi?: boolean
+  senza_arretrati?: boolean
   personale?: boolean
   in_sequenza?: boolean
   conferma_tutti?: boolean
@@ -272,7 +280,7 @@ export type VoceChecklist = {
 export type EsitoVoce = "na" | "sospesa"
 
 /** Voce com'era alla chiusura di un giro (tasks.completamenti.voci). */
-export type VoceGiro = Pick<VoceChecklist, "id" | "testo" | "ordine" | "fatta_at" | "fatta_da" | "esito" | "motivo" | "prossimo_passo" | "esito_da">
+export type VoceGiro = Pick<VoceChecklist, "id" | "testo" | "ordine" | "fatta_at" | "fatta_da" | "esito" | "motivo" | "prossimo_passo" | "esito_at" | "esito_da">
 
 export type Commento = {
   id: string
@@ -325,6 +333,17 @@ export type Completamento = {
   radice_id: string
   /** Voci della checklist al momento della chiusura (null se non ne aveva). */
   voci: VoceGiro[] | null
+}
+
+/** Giro di una ricorrente "senza arretrati" rimasto aperto oltre la scadenza (poi ripartito da capo). */
+export type GiroNonChiuso = {
+  id: string
+  task_id: string
+  /** Giorno del giro rimasto aperto. */
+  scadenza: string
+  /** Voci della checklist com'erano a fine giornata (null se non ne aveva). */
+  voci: VoceGiro[] | null
+  registrato_at: string
 }
 
 export type TipoNotifica =

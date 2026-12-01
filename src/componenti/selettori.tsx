@@ -13,6 +13,7 @@ import {
   ORDINE_PRIORITA,
   PRIORITA,
   prossimaData,
+  prossimaOccorrenza,
   UNITA,
 } from "../regole"
 import type { Priorita, UnitaRicorrenza } from "../tipi"
@@ -202,6 +203,10 @@ export type Ricorrenza = {
    * Assente (undefined) = chi usa il selettore non la gestisce e il campo non si mostra.
    */
   ora_comparsa?: string | null
+  /** Giornaliere solo dal lunedì al venerdì, escluse le feste. Assente = il campo non si mostra. */
+  giorni_lavorativi?: boolean
+  /** Un giro non chiuso riparte da capo il giro dopo invece di restare tra le scadute. Assente = non si mostra. */
+  senza_arretrati?: boolean
 }
 
 export function SelettoreRicorrenza({
@@ -216,34 +221,55 @@ export function SelettoreRicorrenza({
   trigger: ReactNode
 }) {
   const [aperto, setAperto] = useState(false)
-  const rapide: [string, UnitaRicorrenza, number][] = [
-    ["Ogni giorno", "day", 1],
-    ["Ogni settimana", "week", 1],
-    ["Ogni 2 settimane", "week", 2],
-    ["Ogni mese", "month", 1],
-    ["Ogni trimestre", "month", 3],
-    ["Ogni anno", "year", 1],
+  const conLavorativi = valore.giorni_lavorativi !== undefined
+  const lavorativi = !!valore.giorni_lavorativi && valore.ricorrenza_unita === "day"
+  // [etichetta, unità, ogni quante, solo giorni lavorativi]
+  const rapide: [string, UnitaRicorrenza, number, boolean][] = [
+    ["Ogni giorno", "day", 1, false],
+    ...(conLavorativi ? [["Giorni lavorativi", "day", 1, true] as [string, UnitaRicorrenza, number, boolean]] : []),
+    ["Ogni settimana", "week", 1, false],
+    ["Ogni 2 settimane", "week", 2, false],
+    ["Ogni mese", "month", 1, false],
+    ["Ogni trimestre", "month", 3, false],
+    ["Ogni anno", "year", 1, false],
   ]
-  const imposta = (u: UnitaRicorrenza | null, n: number | null) =>
-    onCambia({ ...valore, ricorrenza_unita: u, ricorrenza_intervallo: u ? n : null, ...(u ? {} : { ricorrenza_fine: null, preavviso_giorni: null, ...(valore.ora_comparsa !== undefined ? { ora_comparsa: null } : {}) }) })
+  /** Cambia unità e intervallo; senza ricorrenza si tolgono anche le opzioni che dipendono da lei. */
+  const imposta = (u: UnitaRicorrenza | null, n: number | null, lav = lavorativi) =>
+    onCambia({
+      ...valore,
+      ricorrenza_unita: u,
+      ricorrenza_intervallo: u ? n : null,
+      ...(conLavorativi ? { giorni_lavorativi: u === "day" && lav } : {}),
+      ...(u
+        ? {}
+        : {
+            ricorrenza_fine: null,
+            preavviso_giorni: null,
+            ...(valore.ora_comparsa !== undefined ? { ora_comparsa: null } : {}),
+            ...(valore.senza_arretrati !== undefined ? { senza_arretrati: false } : {}),
+          }),
+    })
   const prossime =
     valore.ricorrenza_unita && valore.ricorrenza_intervallo && scadenza
-      ? [1, 2, 3].reduce<string[]>((acc) => [...acc, prossimaData(acc[acc.length - 1] ?? scadenza, valore.ricorrenza_unita!, valore.ricorrenza_intervallo!, Number(scadenza.slice(8)))], [])
+      ? [1, 2, 3].reduce<string[]>(
+          (acc) => [...acc, prossimaOccorrenza(acc[acc.length - 1] ?? scadenza, valore.ricorrenza_unita!, valore.ricorrenza_intervallo!, Number(scadenza.slice(8)), lavorativi)],
+          [],
+        )
       : []
   return (
     <Popover trigger={trigger} aperto={aperto} onCambia={setAperto} className="w-80 p-3">
       <div className="mb-2 text-xs font-medium text-muted-foreground">Ripeti</div>
       {!scadenza ? <p className="mb-2 rounded-md bg-amber-500/10 px-2 py-1.5 text-xs text-amber-700 dark:text-amber-300">Serve prima una scadenza: da lì partono le ripetizioni.</p> : null}
       <div className="grid grid-cols-2 gap-1">
-        {rapide.map(([l, u, n]) => (
+        {rapide.map(([l, u, n, lav]) => (
           <button
             key={l}
             type="button"
             disabled={!scadenza}
-            onClick={() => imposta(u, n)}
+            onClick={() => imposta(u, n, lav)}
             className={cn(
               "rounded-md border border-border px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-40",
-              valore.ricorrenza_unita === u && valore.ricorrenza_intervallo === n && "border-primary bg-primary/5 font-medium",
+              valore.ricorrenza_unita === u && valore.ricorrenza_intervallo === n && lav === lavorativi && "border-primary bg-primary/5 font-medium",
             )}
           >
             {l}
@@ -277,6 +303,36 @@ export function SelettoreRicorrenza({
       </div>
       {valore.ricorrenza_unita ? (
         <div className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
+          {conLavorativi && valore.ricorrenza_unita === "day" ? (
+            <label className="flex items-start justify-between gap-3">
+              <span>
+                <span className="block">Solo giorni lavorativi</span>
+                <span className="block text-xs text-muted-foreground">Dal lunedì al venerdì, saltando le feste nazionali</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={lavorativi}
+                onChange={(e) => onCambia({ ...valore, giorni_lavorativi: e.target.checked })}
+                className="mt-1 h-4 w-4 shrink-0 accent-primary"
+              />
+            </label>
+          ) : null}
+          {valore.senza_arretrati !== undefined ? (
+            <label className="flex items-start justify-between gap-3">
+              <span>
+                <span className="block">Se resta aperta, riparte da capo</span>
+                <span className="block text-xs text-muted-foreground">
+                  Il giro non chiuso non resta tra le scadute: va nello storico e al giro dopo si ricomincia (ferie, assenze)
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={!!valore.senza_arretrati}
+                onChange={(e) => onCambia({ ...valore, senza_arretrati: e.target.checked })}
+                className="mt-1 h-4 w-4 shrink-0 accent-primary"
+              />
+            </label>
+          ) : null}
           {valore.ora_comparsa !== undefined ? (
             <label className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">Compare alle</span>

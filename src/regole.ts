@@ -141,8 +141,9 @@ export const UNITA: Record<UnitaRicorrenza, { uno: string; molti: string; preavv
   year: { uno: "anno", molti: "anni", preavviso: 30 },
 }
 
-export function descriviRicorrenza(unita: UnitaRicorrenza | null, n: number | null): string | null {
+export function descriviRicorrenza(unita: UnitaRicorrenza | null, n: number | null, lavorativi = false): string | null {
   if (!unita || !n) return null
+  if (unita === "day" && lavorativi) return n === 1 ? "Ogni giorno lavorativo" : `Ogni ${n} giorni (lavorativi)`
   if (n === 1) return unita === "day" ? "Ogni giorno" : unita === "week" ? "Ogni settimana" : unita === "month" ? "Ogni mese" : "Ogni anno"
   if (unita === "month" && n === 3) return "Ogni trimestre"
   if (unita === "month" && n === 6) return "Ogni semestre"
@@ -161,6 +162,41 @@ export function prossimaData(iso: string, unita: UnitaRicorrenza, n: number, gio
   const mese = (totale % 12) + 1
   const ultimo = new Date(Date.UTC(anno, mese, 0)).getUTCDate()
   return `${anno}-${String(mese).padStart(2, "0")}-${String(Math.min(giorno ?? g, ultimo)).padStart(2, "0")}`
+}
+
+/** Stesso calcolo di tasks_private.festa_nazionale: feste nazionali italiane (Pasquetta; 4 ottobre dal 2026). */
+export function festaNazionale(iso: string): boolean {
+  const y = Number(iso.slice(0, 4))
+  const md = iso.slice(5)
+  if (["01-01", "01-06", "04-25", "05-01", "06-02", "08-15", "11-01", "12-08", "12-25", "12-26"].includes(md)) return true
+  if (md === "10-04" && y >= 2026) return true
+  // Pasqua (calcolo gregoriano anonimo), poi il lunedì dopo.
+  const a = y % 19
+  const b = Math.floor(y / 100)
+  const c = y % 100
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7
+  const m = Math.floor((a + 11 * h + 22 * l) / 451)
+  const mese = Math.floor((h + l - 7 * m + 114) / 31)
+  const giorno = ((h + l - 7 * m + 114) % 31) + 1
+  const pasqua = `${y}-${String(mese).padStart(2, "0")}-${String(giorno).padStart(2, "0")}`
+  return iso === aggiungiGiorniIso(pasqua, 1)
+}
+
+/** Dal lunedì al venerdì e non festa nazionale. */
+export const giornoLavorativo = (iso: string) => giornoSettimana(iso) < 5 && !festaNazionale(iso)
+
+/** Primo giorno lavorativo da `iso` in poi (compreso). */
+export function primoLavorativo(iso: string): string {
+  let d = iso
+  while (!giornoLavorativo(d)) d = aggiungiGiorniIso(d, 1)
+  return d
+}
+
+/** Prossima occorrenza di una ricorrente, saltando sabati, domeniche e feste se va solo nei giorni lavorativi. */
+export function prossimaOccorrenza(iso: string, unita: UnitaRicorrenza, n: number, giorno?: number | null, lavorativi = false): string {
+  const d = prossimaData(iso, unita, n, giorno)
+  return lavorativi && unita === "day" ? primoLavorativo(d) : d
 }
 
 export function preavviso(t: Pick<Task, "ricorrenza_unita" | "preavviso_giorni">): number {

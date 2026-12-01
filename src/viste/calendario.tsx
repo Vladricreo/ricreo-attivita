@@ -20,7 +20,7 @@ import {
   MESI,
   oggiIso,
   ordinaPerPriorita,
-  prossimaData,
+  prossimaOccorrenza,
   ricorrente,
 } from "../regole"
 import type { Task } from "../tipi"
@@ -69,7 +69,7 @@ export function VistaCalendario({ filtrate, onApri }: { filtrate: Task[]; onApri
         const durata = giorniTraIso(da, a)
         let d = t.scadenza
         for (let i = 0; i < 60; i++) {
-          d = prossimaData(d, t.ricorrenza_unita!, t.ricorrenza_intervallo!, t.ricorrenza_giorno)
+          d = prossimaOccorrenza(d, t.ricorrenza_unita!, t.ricorrenza_intervallo!, t.ricorrenza_giorno, t.giorni_lavorativi)
           if (d > fine || (t.ricorrenza_fine && d > t.ricorrenza_fine)) break
           const dd = aggiungiGiorniIso(d, -durata)
           if (d >= inizio) out.push({ t, da: dd, a: d, fantasma: true, chiave: `${t.id}@${d}` })
