@@ -44,6 +44,8 @@ export type Filtri = {
   categorie: string[]
   sottocategorie: string[]
   priorita: Priorita[]
+  /** Tag: tiene le attività che hanno almeno uno di questi (assente nei filtri salvati prima dei tag). */
+  tag?: string[]
   stati: string[]
   testo: string
   completate: boolean
@@ -55,6 +57,7 @@ export const FILTRI_VUOTI: Filtri = {
   categorie: [],
   sottocategorie: [],
   priorita: [],
+  tag: [],
   stati: [],
   testo: "",
   completate: false,
@@ -65,7 +68,7 @@ export const filtriValidi = (v: unknown): v is Filtri =>
   !!v && typeof v === "object" && typeof (v as Filtri).persona === "string" && Array.isArray((v as Filtri).categorie)
 
 export function quantiFiltri(f: Filtri): number {
-  return f.categorie.length + f.sottocategorie.length + f.priorita.length + f.stati.length + (f.personali !== "tutte" ? 1 : 0) + (f.completate ? 1 : 0)
+  return f.categorie.length + f.sottocategorie.length + (f.tag?.length ?? 0) + f.priorita.length + f.stati.length + (f.personali !== "tutte" ? 1 : 0) + (f.completate ? 1 : 0)
 }
 
 export function corrispondePersona(t: Task, persona: string, me: string | null): boolean {
@@ -94,6 +97,7 @@ export function filtra(tasks: Task[], f: Filtri, me: string | null, opz: { conCo
     if (!corrispondePersona(t, f.persona, me)) return false
     if (f.categorie.length && !f.categorie.includes(t.categoria_id)) return false
     if (f.sottocategorie.length && !(t.sottocategoria_id && f.sottocategorie.includes(t.sottocategoria_id))) return false
+    if (f.tag?.length && !(t.tag_ids ?? []).some((g) => f.tag!.includes(g))) return false
     if (f.priorita.length && !f.priorita.includes(t.priorita)) return false
     if (f.stati.length && !f.stati.includes(t.stato_id)) return false
     if (f.personali === "solo" && !t.personale) return false

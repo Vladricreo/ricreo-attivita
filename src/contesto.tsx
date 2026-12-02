@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { creaApi, messaggioErrore, type Api, type Base } from "./dati/api"
 import { aggiungiGiorniIso, oggiIso, statoDiTipo, vociMancanti } from "./regole"
-import type { BozzaTask, Categoria, ConfigAttivita, Esito, ModificaTask, Notifica, Persona, Preferenze, Sottocategoria, Stato, Task } from "./tipi"
+import type { BozzaTask, Categoria, ConfigAttivita, Esito, ModificaTask, Notifica, Persona, Preferenze, Sottocategoria, Stato, Tag, Task } from "./tipi"
 import { ChecklistDaCompletare } from "./componenti/checklist-da-completare"
 import { PopupSolleciti } from "./componenti/solleciti"
 import { Avvisi, avviso } from "./ui/avvisi"
@@ -27,6 +27,8 @@ export type Azioni = {
   riapri: (t: Task) => Promise<void>
   segnaMiaParte: (t: Task, fatta: boolean) => Promise<boolean>
   assegna: (t: Task, persone: string[]) => Promise<void>
+  /** Imposta i tag dell'attività (lista completa, nell'ordine scelto). */
+  impostaTag: (t: Task, tag: string[]) => Promise<void>
   osserva: (t: Task, si: boolean) => Promise<void>
   elimina: (t: Task) => Promise<void>
   recupera: (t: Task) => Promise<void>
@@ -54,6 +56,7 @@ type ValoreAttivita = {
   persona: (id: string | null | undefined) => Persona | undefined
   categoria: (id: string | null | undefined) => Categoria | undefined
   sottocategoria: (id: string | null | undefined) => Sottocategoria | undefined
+  tag: (id: string | null | undefined) => Tag | undefined
   stato: (id: string | null | undefined) => Stato | undefined
   richiedi: (cosa: Richiesta) => () => void
   ricarica: (cosa?: Richiesta | "base") => Promise<void>
@@ -164,8 +167,10 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
     const sb = config.supabase
     const canale = sb.channel(`attivita:${me}:${Math.random().toString(36).slice(2, 8)}`)
     if (servonoTasks) {
-      for (const tabella of ["task", "assegnatari", "checklist", "commenti", "allegati"])
+      for (const tabella of ["task", "assegnatari", "checklist", "commenti", "allegati", "task_tag"])
         canale.on("postgres_changes" as any, { event: "*", schema: "tasks", table: tabella }, () => presto("tasks"))
+      // Un tag nuovo o cambiato da un collega: si ricaricano le anagrafiche (badge e selettore).
+      canale.on("postgres_changes" as any, { event: "*", schema: "tasks", table: "tag" }, () => void caricaBase())
     }
     if (servonoNotifiche || servonoTasks) {
       canale.on("postgres_changes" as any, { event: "*", schema: "tasks", table: "notifiche", filter: `user_id=eq.${me}` }, () => {
@@ -191,7 +196,7 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
       clearInterval(giro)
       sb.removeChannel(canale)
     }
-  }, [me, serveQualcosa, servonoTasks, servonoNotifiche, config.supabase, presto])
+  }, [me, serveQualcosa, servonoTasks, servonoNotifiche, config.supabase, presto, caricaBase])
 
   const richiedi = useCallback((cosa: Richiesta) => {
     setRichieste((r) => ({ ...r, [cosa]: r[cosa] + 1 }))
@@ -213,6 +218,7 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
       persone: new Map((base?.persone ?? []).map((p) => [p.auth_id, p])),
       categorie: new Map((base?.categorie ?? []).map((c) => [c.id, c])),
       sottocategorie: new Map((base?.sottocategorie ?? []).map((s) => [s.id, s])),
+      tag: new Map((base?.tag ?? []).map((g) => [g.id, g])),
       stati: new Map((base?.stati ?? []).map((s) => [s.id, s])),
     }),
     [base],
@@ -323,6 +329,10 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
         if (await prova(() => api.assegnatari(t.id, persone, t.assegnatari.map((x) => x.user_id))))
           if (nuovi.length) configRef.current.dopo?.({ tipo: "assegnazione", taskId: t.id, utenti: nuovi })
       },
+      async impostaTag(t, tag) {
+        ritocca(t.id, { tag_ids: tag })
+        await prova(() => api.tagTask(t.id, tag, t.tag_ids))
+      },
       async osserva(t, si) {
         if (!me) return
         ritocca(t.id, { osservatori: si ? [...t.osservatori, me] : t.osservatori.filter((x) => x !== me) })
@@ -385,6 +395,7 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
       persona: (id) => (id ? mappe.persone.get(id) : undefined),
       categoria: (id) => (id ? mappe.categorie.get(id) : undefined),
       sottocategoria: (id) => (id ? mappe.sottocategorie.get(id) : undefined),
+      tag: (id) => (id ? mappe.tag.get(id) : undefined),
       stato: (id) => (id ? mappe.stati.get(id) : undefined),
       richiedi,
       ricarica,

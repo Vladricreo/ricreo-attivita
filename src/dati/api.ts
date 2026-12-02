@@ -5,6 +5,7 @@ import type {
   BozzaTask,
   Categoria,
   Collegamento,
+  Colore,
   Commento,
   Completamento,
   GiroNonChiuso,
@@ -18,6 +19,7 @@ import type {
   StatoGoogle,
   Sottocategoria,
   Stato,
+  Tag,
   Task,
   VoceChecklist,
   VoceStorico,
@@ -35,6 +37,8 @@ export function messaggioErrore(e: Errore | unknown, fallback = "Operazione non 
   const err = e as NonNullable<Errore>
   if (err.code === "42501") return err.message && !/permission denied|row-level security/i.test(err.message) ? err.message : "Non hai i permessi per questa operazione."
   if (err.code === "23503") return "Un elemento collegato non esiste più: ricarica la pagina."
+  if (err.code === "23505" && /tag_nome_unico/.test(err.message ?? "")) return "Esiste già un tag con questo nome."
+  if (err.code === "23514" && /tag_nome_check/.test(err.message ?? "")) return "Il nome del tag va da 1 a 30 caratteri."
   if (err.code === "23514" && /link_check|url_check/.test(err.message ?? ""))
     return "Il collegamento deve essere una pagina dell'app (/…) o un indirizzo https://"
   if (err.code === "PGRST106" || /schema must be one of/i.test(err.message ?? ""))
@@ -64,7 +68,11 @@ export type Base = {
   app: AppRicreo[]
   manager: ManagerPersona[]
   preferenze: Preferenze
+  tag: Tag[]
 }
+
+/** Le righe di v_task senza tag_ids (migration dei tag non ancora applicata) diventano senza tag. */
+const conTag = <T extends { tag_ids?: string[] | null }>(t: T): T => ({ ...t, tag_ids: t.tag_ids ?? [] })
 
 export function creaApi(sb: SupabaseClient<any, any, any>) {
   const db = () => sb.schema("tasks")
@@ -76,7 +84,7 @@ export function creaApi(sb: SupabaseClient<any, any, any>) {
     },
 
     async base(): Promise<Base> {
-      const [persone, categorie, sottocategorie, stati, app, manager, preferenze] = await Promise.all([
+      const [persone, categorie, sottocategorie, stati, app, manager, preferenze, tag] = await Promise.all([
         db().from("v_persone").select("*").order("nome"),
         db().from("categorie").select("*").order("ordine"),
         db().from("sottocategorie").select("*").order("ordine"),
@@ -84,6 +92,7 @@ export function creaApi(sb: SupabaseClient<any, any, any>) {
         db().from("v_app").select("*").order("ordine"),
         db().from("manager_persone").select("manager_id, persona_id"),
         db().from("preferenze").select("*").maybeSingle(),
+        db().from("tag").select("*").order("ordine").order("nome"),
       ])
       return {
         persone: ok(persone, "Errore caricamento persone") as Persona[],
@@ -94,6 +103,8 @@ export function creaApi(sb: SupabaseClient<any, any, any>) {
         manager: ok(manager) as ManagerPersona[],
         // Le preferenze non bloccano la pagina (es. migration non ancora applicata): si parte da quelle vuote.
         preferenze: { vista_iniziale: null, limite_in_corso: null, ...(preferenze.error ? null : pulisciPreferenze(preferenze.data)) },
+        // Idem per i tag: senza la migration la pagina si apre comunque, senza tag.
+        tag: tag.error ? [] : ((tag.data ?? []) as Tag[]),
       }
     },
 
@@ -110,32 +121,32 @@ export function creaApi(sb: SupabaseClient<any, any, any>) {
         .or(`completata_at.is.null,completata_at.gte.${completateDa}`)
         .order("ordine")
         .limit(5000)
-      return ok(r, "Errore caricamento attività") as Task[]
+      return (ok(r, "Errore caricamento attività") as Task[]).map(conTag)
     },
 
     async task(id: string): Promise<Task | null> {
       const r = await db().from("v_task").select("*").eq("id", id).maybeSingle()
-      return ok(r) as Task | null
+      const t = ok(r) as Task | null
+      return t ? conTag(t) : null
     },
 
     async sottotaskDi(padre: string): Promise<Task[]> {
-      return ok(await db().from("v_task").select("*").eq("padre_id", padre).order("ordine")) as Task[]
+      return (ok(await db().from("v_task").select("*").eq("padre_id", padre).order("ordine")) as Task[]).map(conTag)
     },
 
     async eliminate(): Promise<Task[]> {
-      return ok(await db().from("v_task").select("*").not("eliminata_at", "is", null).order("eliminata_at", { ascending: false }).limit(500)) as Task[]
+      return (ok(await db().from("v_task").select("*").not("eliminata_at", "is", null).order("eliminata_at", { ascending: false }).limit(500)) as Task[]).map(conTag)
     },
 
     async completatePrima(prima: string, limite = 300): Promise<Task[]> {
-      return ok(
-        await db()
-          .from("v_task")
-          .select("*")
-          .is("eliminata_at", null)
-          .lt("completata_at", prima)
-          .order("completata_at", { ascending: false })
-          .limit(limite),
-      ) as Task[]
+      const r = await db()
+        .from("v_task")
+        .select("*")
+        .is("eliminata_at", null)
+        .lt("completata_at", prima)
+        .order("completata_at", { ascending: false })
+        .limit(limite)
+      return (ok(r) as Task[]).map(conTag)
     },
 
     async crea(b: BozzaTask): Promise<string> {
@@ -177,6 +188,15 @@ export function creaApi(sb: SupabaseClient<any, any, any>) {
     async osserva(id: string, utente: string, si: boolean): Promise<void> {
       if (si) ok(await db().from("osservatori").upsert({ task_id: id, user_id: utente }, { ignoreDuplicates: true }))
       else ok(await db().from("osservatori").delete().eq("task_id", id).eq("user_id", utente))
+    },
+
+    /** Tag dell'attività: aggiunge quelli nuovi e toglie quelli tolti (come per gli assegnatari). */
+    async tagTask(id: string, nuovi: string[], vecchi: string[]): Promise<void> {
+      const via = vecchi.filter((t) => !nuovi.includes(t))
+      const dentro = nuovi.filter((t) => !vecchi.includes(t))
+      if (via.length) ok(await db().from("task_tag").delete().eq("task_id", id).in("tag_id", via), "Tag non tolto")
+      if (dentro.length)
+        ok(await db().from("task_tag").upsert(dentro.map((t) => ({ task_id: id, tag_id: t })), { ignoreDuplicates: true }), "Tag non aggiunto")
     },
 
     async dipendenza(id: string, da: string, si: boolean): Promise<void> {
@@ -358,6 +378,30 @@ export function creaApi(sb: SupabaseClient<any, any, any>) {
     async salvaSottocategoria(s: Partial<Sottocategoria> & { categoria_id: string; nome: string }): Promise<void> {
       if (s.id) ok(await db().from("sottocategorie").update({ nome: s.nome, colore: s.colore ?? null, ordine: s.ordine ?? 0, archiviata_at: s.archiviata_at ?? null }).eq("id", s.id))
       else ok(await db().from("sottocategorie").insert({ categoria_id: s.categoria_id, nome: s.nome, colore: s.colore ?? null, ordine: s.ordine ?? 0 }))
+    },
+    /** Crea un tag (lo può fare chiunque). Un nome già usato, anche con maiuscole diverse, è rifiutato dal database. */
+    async creaTag(nome: string, colore: Colore): Promise<Tag> {
+      const r = await db().from("tag").insert({ nome: nome.trim(), colore }).select("*").single()
+      return ok(r, "Tag non creato") as Tag
+    },
+    /** Rinomina, ricolora o archivia un tag (admin e manager). */
+    async salvaTag(t: Pick<Tag, "id"> & Partial<Omit<Tag, "id">>): Promise<void> {
+      const { id, ...campi } = t
+      if (campi.nome !== undefined) campi.nome = campi.nome.trim()
+      const r = await db().from("tag").update(campi).eq("id", id).select("id")
+      const righe = ok(r, "Tag non salvato") as { id: string }[]
+      if (!righe?.length) throw new ErroreAttivita("Solo admin e manager modificano i tag.")
+    },
+    /** Elimina un tag: sparisce da tutte le attività (admin e manager). */
+    async eliminaTag(id: string): Promise<void> {
+      const righe = ok(await db().from("tag").delete().eq("id", id).select("id"), "Tag non eliminato") as { id: string }[]
+      if (!righe?.length) throw new ErroreAttivita("Solo admin e manager eliminano i tag.")
+    },
+    /** Su quante attività (visibili) è un tag: per la conferma prima di eliminarlo. */
+    async quanteConTag(id: string): Promise<number> {
+      const r = await db().from("task_tag").select("task_id", { count: "exact", head: true }).eq("tag_id", id)
+      if (r.error) throw new ErroreAttivita(messaggioErrore(r.error))
+      return r.count ?? 0
     },
     async salvaCategoria(c: Pick<Categoria, "id" | "nome" | "colore" | "attiva" | "ordine">): Promise<void> {
       ok(await db().from("categorie").update({ nome: c.nome, colore: c.colore, attiva: c.attiva, ordine: c.ordine }).eq("id", c.id))

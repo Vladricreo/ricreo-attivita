@@ -44,6 +44,15 @@ export type Collegamento = {
   url: string | null
 }
 
+/** Etichetta libera delle attività, condivisa tra tutte le app. */
+export type Tag = {
+  id: string
+  nome: string
+  colore: Colore
+  ordine: number
+  archiviato_at: string | null
+}
+
 export type Task = {
   id: string
   radice_id: string
@@ -124,6 +133,8 @@ export type Task = {
   giorni_lavorativi: boolean
   /** Ricorrenti: un giro non chiuso entro la scadenza riparte da capo al giro dopo (niente arretrati). */
   senza_arretrati: boolean
+  /** Tag dell'attività (id di tasks.tag), nell'ordine dei tag. */
+  tag_ids: string[]
 }
 
 /** Campi modificabili direttamente (update sulla tabella). */
