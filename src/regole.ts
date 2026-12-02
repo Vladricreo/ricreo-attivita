@@ -1,4 +1,4 @@
-import type { Esito, Persona, Priorita, Stato, Task, TipoStato, UnitaRicorrenza } from "./tipi"
+import type { Assenza, Esito, Persona, Priorita, Stato, Task, TipoStato, UnitaRicorrenza } from "./tipi"
 
 // --- Date (stringhe ISO yyyy-mm-dd, fuso di Roma) ---------------------------------------------------
 
@@ -47,6 +47,19 @@ export const GIORNI_BREVI = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
 export function dataBreve(iso: string, oggi = oggiIso()): string {
   const [a, m, g] = iso.split("-").map(Number)
   return `${g} ${MESI_BREVI[m - 1]}${a !== Number(oggi.slice(0, 4)) ? ` ${a}` : ""}`
+}
+
+// --- Assenze ----------------------------------------------------------------------------------------
+
+/** L'assenza che copre quel giorno per quella persona, se c'è. */
+export function assenzaDi(assenze: Assenza[] | null | undefined, userId: string | null | undefined, giorno: string): Assenza | undefined {
+  return userId ? assenze?.find((a) => a.user_id === userId && a.dal <= giorno && giorno <= a.al) : undefined
+}
+
+/** "assente oggi", "assente fino al 15 dic", "assente dal 3 al 7 gen", con il motivo se c'è. */
+export function testoAssenza(a: Pick<Assenza, "dal" | "al" | "motivo">, oggi = oggiIso()): string {
+  const quando = a.dal === a.al ? (a.dal === oggi ? "oggi" : `il ${dataBreve(a.dal, oggi)}`) : a.dal <= oggi ? `fino al ${dataBreve(a.al, oggi)}` : `dal ${dataBreve(a.dal, oggi)} al ${dataBreve(a.al, oggi)}`
+  return `assente ${quando}${a.motivo ? ` (${a.motivo.toLowerCase()})` : ""}`
 }
 
 export function dataLunga(iso: string): string {

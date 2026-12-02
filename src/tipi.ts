@@ -53,6 +53,17 @@ export type Tag = {
   archiviato_at: string | null
 }
 
+/** Giorni interi (dal–al, compresi) in cui una persona non c'è (tasks.assenze), visibili in tutte le app. */
+export type Assenza = {
+  id: string
+  user_id: string
+  dal: string
+  al: string
+  motivo: string | null
+  creato_da: string | null
+  creato_at: string
+}
+
 export type Task = {
   id: string
   radice_id: string

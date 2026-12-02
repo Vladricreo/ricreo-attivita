@@ -29,6 +29,7 @@ import { BadgeCategoria, BadgeTag, ICONE_CATEGORIA, ICONE_STATO, LogoServizio } 
 import { DialogoAttesa, DialogoChiusura, RiquadroAttesa } from "../componenti/attesa"
 import { MenuAzioniTask } from "../componenti/azioni-task"
 import { GruppoAvatar, NomiPersone, ScegliPersone } from "../componenti/persone"
+import { AvvisoAssenze } from "../componenti/assenze"
 import { DialogoSollecito, useSollecitabili } from "../componenti/solleciti"
 import { SelettoreCategoria, SelettoreData, SelettorePriorita, SelettoreRicorrenza, SelettoreStato, Chip } from "../componenti/selettori"
 import { SelettoreTag } from "../componenti/tag"
@@ -456,6 +457,7 @@ function Contenuto({
           <CampoLink t={t} />
         </Riga>
       </div>
+      {!t.completata_at ? <AvvisoAssenze persone={ass} giorno={t.scadenza} ricorrente={!!t.ricorrenza_unita} /> : null}
 
       <section>
         <h4 className="mb-1.5 text-sm font-semibold">Descrizione</h4>

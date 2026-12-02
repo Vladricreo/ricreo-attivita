@@ -4,7 +4,8 @@ import { Check, Search, UserCog, Users, X } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 import { colore, colorePersona } from "../colori"
 import { useAttivita } from "../contesto"
-import { eAdmin, eManager, iniziali, normalizza, primoNome } from "../regole"
+import { assenzaDi, eAdmin, eManager, iniziali, normalizza, oggiIso, primoNome, testoAssenza } from "../regole"
+import { useAssenze } from "./assenze"
 import type { Persona } from "../tipi"
 import { cn } from "../ui/cn"
 import { Suggerimento } from "../ui/suggerimento"
@@ -115,6 +116,8 @@ export function ScegliPersone({
   onFine?: () => void
 }) {
   const { base, me, config, persona } = useAttivita()
+  const assenze = useAssenze()
+  const oggi = oggiIso()
   const [q, setQ] = useState("")
   // Chi segue chi (tasks.manager_persone): "lo segui tu" e il suo responsabile sotto il nome.
   const responsabili = (id: string) => (base?.manager ?? []).filter((x) => x.persona_id === id).map((x) => x.manager_id)
@@ -178,7 +181,10 @@ export function ScegliPersone({
             const resp = responsabili(p.auth_id)
             const seguoIo = !!me && resp.includes(me)
             const altri = resp.filter((x) => x !== me)
+            // Chi oggi non c'è (ferie, permesso…): si vede prima di assegnargli qualcosa.
+            const via = assenzaDi(assenze, p.auth_id, oggi)
             const sotto = [
+              via ? testoAssenza(via, oggi).replace(/^a/, "A") : null,
               !p.app.includes(config.app) ? "Non usa questa app" : null,
               seguoIo ? "La segui tu" : null,
               altri.length ? `Responsabile: ${altri.map((x) => primoNome(persona(x)?.nome)).join(", ")}` : null,

@@ -12,6 +12,7 @@ import { cn } from "../ui/cn"
 import { Dialogo } from "../ui/dialogo"
 import { Popover } from "../ui/popover"
 import { BadgeTag, ICONE_CATEGORIA } from "./aspetto"
+import { AvvisoAssenze } from "./assenze"
 import { GruppoAvatar, NomiPersone, ScegliPersone } from "./persone"
 import { Chip, SelettoreCategoria, SelettoreData, SelettorePriorita, SelettoreRicorrenza } from "./selettori"
 import { SelettoreTag } from "./tag"
@@ -256,6 +257,7 @@ export function NuovaAttivita({
             }
           />
         </div>
+        <AvvisoAssenze persone={d.assegnatari ?? []} giorno={d.scadenza} ricorrente={!!d.ricorrenza_unita} />
 
         <div>
           <div className="mb-1.5 flex items-center gap-2 text-sm font-medium">

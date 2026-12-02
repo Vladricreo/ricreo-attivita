@@ -516,5 +516,31 @@ ok((await come("elena", () => q(`select task_id from tasks.task_tag`))).length =
 await come("anna", () => q(`delete from tasks.tag where id = $1`, [tagA[0].id]))
 ok((await q(`select 1 from tasks.task_tag where tag_id = $1`, [tagA[0].id])).length === 0, "eliminato il tag, sparisce dalle attività")
 
+console.log("Assenze")
+/** Oggi + n giorni (aaaa-mm-gg). */
+const piu = (n) => { const d = new Date(`${oggiDb}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+ok((await come("dario", () => errore(() => q(`insert into tasks.assenze (dal, al, motivo) values ($1, $1, ' Ferie ')`, [oggiDb])))) === null, "dario segna la sua assenza")
+ok((await come("elena", () => q(`select motivo from tasks.assenze`))).some((a) => a.motivo === "Ferie"), "tutti la vedono (motivo ripulito)")
+ok(!!(await come("elena", () => errore(() => q(`insert into tasks.assenze (user_id, dal, al) values ($1, $2, $2)`, [U.dario, oggiDb])))), "elena non la segna per dario")
+ok((await come("carla", () => errore(() => q(`insert into tasks.assenze (user_id, dal, al) values ($1, $2, $2)`, [U.dario, piu(30)])))) === null, "il manager la segna per chi segue")
+ok(!!(await come("carla", () => errore(() => q(`insert into tasks.assenze (user_id, dal, al) values ($1, $2, $2)`, [U.elena, oggiDb])))), "ma non per chi non segue")
+ok((await righe("elena", `delete from tasks.assenze where user_id = $1 returning id`, [U.dario])) === 0, "elena non toglie quelle di dario")
+ok(!!(await come("dario", () => errore(() => q(`insert into tasks.assenze (dal, al) values ($1, $2)`, [piu(5), piu(2)])))), "la fine non viene prima dell'inizio")
+// Giornaliera di dario: fatta oggi, il giro dopo salta i giorni in cui è assente.
+await come("anna", () => q(`insert into tasks.assenze (user_id, dal, al) values ($1, $2, $3)`, [U.dario, piu(1), piu(3)]))
+const gior = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Giro del magazzino", scadenza: oggiDb, ricorrenza_unita: "day", ricorrenza_intervallo: 1, assegnatari: [U.dario] }]))[0].id)
+await come("dario", () => q(`select tasks.completa($1)`, [gior]))
+ok((await q(`select scadenza::text s from tasks.task where id = $1`, [gior]))[0].s === (piu(4)), "completata: il giro dopo cade al rientro")
+// Due persone: se una c'è, il giro resta dov'è.
+const due = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Inventario a due", scadenza: oggiDb, ricorrenza_unita: "day", ricorrenza_intervallo: 1, assegnatari: [U.dario, U.elena] }]))[0].id)
+await come("dario", () => q(`select tasks.completa($1)`, [due]))
+ok((await q(`select scadenza::text s from tasks.task where id = $1`, [due]))[0].s === (piu(1)), "se un'altra persona c'è, il giro non si sposta")
+// Assenza segnata dopo: il giro già in calendario si sposta; un'attività singola no.
+const sett2 = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Report settimanale", scadenza: piu(10), ricorrenza_unita: "week", ricorrenza_intervallo: 1, assegnatari: [U.elena] }]))[0].id)
+const singola = await come("anna", async () => (await q(`select tasks.crea_task($1) id`, [{ titolo: "Consegna unica", scadenza: piu(10), assegnatari: [U.elena] }]))[0].id)
+await come("elena", () => q(`insert into tasks.assenze (dal, al) values ($1, $2)`, [piu(9), piu(11)]))
+ok((await q(`select scadenza::text s from tasks.task where id = $1`, [sett2]))[0].s === (piu(12)), "assenza segnata: la ricorrente passa al rientro")
+ok((await q(`select scadenza::text s from tasks.task where id = $1`, [singola]))[0].s === (piu(10)), "l'attività singola resta dov'è")
+
 console.log(errori ? `\n${errori} controlli falliti` : "\nTutto ok")
 process.exit(errori ? 1 : 0)
