@@ -120,6 +120,33 @@ export function BadgeCategoria({ id, sottocategoria, piccolo, className }: { id:
   )
 }
 
+/**
+ * Tag di un'attività come etichette colorate (tonde, per distinguerle dalla categoria).
+ * Salta gli id che non conosce (tag appena creato da un collega, prima del ricaricamento); oltre `max` mostra "+N".
+ */
+export function BadgeTag({ ids, max, piccolo, className }: { ids: string[] | null | undefined; max?: number; piccolo?: boolean; className?: string }) {
+  const { tag } = useAttivita()
+  const tutti = (ids ?? []).map((id) => tag(id)).filter((g): g is NonNullable<typeof g> => !!g)
+  if (!tutti.length) return null
+  const mostrati = max ? tutti.slice(0, max) : tutti
+  const altri = tutti.length - mostrati.length
+  const misura = piccolo ? "px-1.5 py-0 text-[10px] leading-4" : "px-2 py-0.5 text-[11px]"
+  return (
+    <span className={cn("inline-flex min-w-0 flex-wrap items-center gap-1", className)}>
+      {mostrati.map((g) => (
+        <span key={g.id} className={cn("inline-flex max-w-[10rem] items-center truncate rounded-full border font-medium", misura, colore(g.colore).badge)}>
+          <span className="truncate">{g.nome}</span>
+        </span>
+      ))}
+      {altri > 0 ? (
+        <Suggerimento testo={tutti.slice(mostrati.length).map((g) => g.nome).join(", ")}>
+          <span className={cn("inline-flex items-center rounded-full border border-border font-medium text-muted-foreground", misura)}>+{altri}</span>
+        </Suggerimento>
+      ) : null}
+    </span>
+  )
+}
+
 export function BadgeStato({ id, className }: { id: string; className?: string }) {
   const { stato } = useAttivita()
   const s = stato(id)

@@ -1,19 +1,21 @@
 "use client"
 
-import { Building2, CalendarDays, Flag, ListPlus, Lock, Repeat, Users, X } from "lucide-react"
+import { Building2, CalendarDays, Flag, ListPlus, Lock, Repeat, Tag as IconaTag, Users, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { colore } from "../colori"
 import { useAttivita, useRichiedi } from "../contesto"
 import { dataBreve, descriviRicorrenza, PRIORITA, servizioDaTesto } from "../regole"
 import type { BozzaTask } from "../tipi"
+import { messaggioErrore } from "../dati/api"
+import { avviso } from "../ui/avvisi"
 import { Bottone } from "../ui/bottone"
 import { AreaTesto, Campo, Interruttore } from "../ui/campi"
 import { cn } from "../ui/cn"
 import { Dialogo } from "../ui/dialogo"
 import { Popover } from "../ui/popover"
-import { ICONE_CATEGORIA } from "./aspetto"
+import { BadgeTag, ICONE_CATEGORIA } from "./aspetto"
 import { GruppoAvatar, NomiPersone, ScegliPersone } from "./persone"
-import { Chip, SelettoreCategoria, SelettoreData, SelettorePriorita, SelettoreRicorrenza } from "./selettori"
+import { Chip, SelettoreCategoria, SelettoreData, SelettorePriorita, SelettoreRicorrenza, SelettoreTag } from "./selettori"
 
 const EVENTO = "attivita:nuova"
 export const ATTIVITA_CREATA = "attivita:creata"
@@ -45,7 +47,7 @@ export function NuovaAttivita({
   onCreata?: (id: string) => void
 }) {
   useRichiedi("tasks")
-  const { config, azioni, me, base, categoria, sottocategoria } = useAttivita()
+  const { config, api, azioni, me, base, categoria, sottocategoria } = useAttivita()
   const iniziale = (): BozzaTask => ({
     titolo: "",
     categoria_id: config.app,
@@ -60,10 +62,15 @@ export function NuovaAttivita({
   const [sotto, setSotto] = useState("")
   const [invio, setInvio] = useState(false)
   const [altre, setAltre] = useState(false)
+  // Tag scelti: si salvano dopo la creazione (crea_task non li conosce).
+  const [tag, setTag] = useState<string[]>([])
   const sceltiAMano = useRef(false)
   useEffect(() => {
     sceltiAMano.current = false
-    if (aperta) setD(iniziale())
+    if (aperta) {
+      setD(iniziale())
+      setTag([])
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aperta])
   // Se l'utente arriva dopo l'apertura, lo mette come assegnatario (a meno che non si sia già scelto qualcuno).
@@ -91,6 +98,13 @@ export function NuovaAttivita({
     const id = await azioni.crea({ ...resto, titolo: d.titolo.trim(), servizio: d.servizio ?? servizioDaTesto(`${d.titolo} ${d.descrizione ?? ""}`) })
     setInvio(false)
     if (!id) return
+    if (tag.length) {
+      try {
+        await api.tagTask(id, tag, [])
+      } catch (e) {
+        avviso.errore(`Attività creata, ma i tag non sono stati salvati: ${messaggioErrore(e)}`)
+      }
+    }
     window.dispatchEvent(new CustomEvent(ATTIVITA_CREATA, { detail: { id } }))
     onCreata?.(id)
     if (altre) setD({ ...iniziale(), categoria_id: d.categoria_id, sottocategoria_id: d.sottocategoria_id, assegnatari: d.assegnatari })
@@ -161,6 +175,19 @@ export function NuovaAttivita({
                 <CatIcona className={colore(cat?.colore).testo} />
                 {cat?.nome ?? "Categoria"}
                 {d.sottocategoria_id ? <span className="text-muted-foreground">· {sottocategoria(d.sottocategoria_id)?.nome}</span> : null}
+              </Chip>
+            }
+          />
+          <SelettoreTag
+            valore={tag}
+            onCambia={setTag}
+            trigger={
+              <Chip className="border-border" vuoto={!tag.length}>
+                {tag.length ? <BadgeTag ids={tag} max={3} piccolo /> : (
+                  <>
+                    <IconaTag /> Tag
+                  </>
+                )}
               </Chip>
             }
           />

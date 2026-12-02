@@ -7,7 +7,7 @@ export { NuovaAttivita, NuovaAttivitaGlobale, apriNuovaAttivita, ATTIVITA_CREATA
 export { CampanellaAttivita, RigaNotifica, useNotificheApp } from "./componenti/notifiche"
 export { DialogoSollecito, PopupSolleciti, useSollecitabili } from "./componenti/solleciti"
 export { AvatarPersona, GruppoAvatar } from "./componenti/persone"
-export { BadgeCategoria } from "./componenti/aspetto"
+export { BadgeCategoria, BadgeTag } from "./componenti/aspetto"
 export { BadgeAttesa, BadgeEsito, BadgeFerma, DialogoAttesa, DialogoChiusura, RiquadroAttesa, SegnaliTask, testoRicontrollo } from "./componenti/attesa"
 export { creaApi, messaggioErrore, type Api } from "./dati/api"
 export { testoNotifica } from "./testi"

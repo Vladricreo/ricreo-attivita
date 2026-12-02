@@ -21,7 +21,7 @@ import { CSS } from "@dnd-kit/utilities"
 import { CalendarDays, MessageSquare, Paperclip, Repeat } from "lucide-react"
 import { useMemo, useRef, useState, type ReactNode } from "react"
 import { colore } from "../colori"
-import { BadgeCategoria, BandierinaPriorita, BarraProgresso, ICONE_STATO, LogoServizio, Personale, SpuntaCompleta } from "../componenti/aspetto"
+import { BadgeCategoria, BadgeTag, BandierinaPriorita, BarraProgresso, ICONE_STATO, LogoServizio, Personale, SpuntaCompleta } from "../componenti/aspetto"
 import { SegnaliTask } from "../componenti/attesa"
 import { MenuAzioniTask } from "../componenti/azioni-task"
 import { AvatarPersona } from "../componenti/persone"
@@ -338,6 +338,7 @@ export function Scheda({
             <MenuAzioniTask t={t} onApri={() => onApri(t)} />
           </span>
         </div>
+        <BadgeTag ids={t.tag_ids} max={3} piccolo />
         {padre ? <div className="truncate text-[11px] text-muted-foreground">{padre.titolo} ›</div> : null}
         <div className="flex items-start gap-2">
           <span className="pt-0.5" onPointerDown={(e) => e.stopPropagation()}>

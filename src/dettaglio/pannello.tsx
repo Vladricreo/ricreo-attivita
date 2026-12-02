@@ -21,15 +21,16 @@ import {
   Unlock,
   Users,
   X,
+  Tag as IconaTag,
 } from "lucide-react"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { colore } from "../colori"
-import { BadgeCategoria, ICONE_CATEGORIA, ICONE_STATO, LogoServizio } from "../componenti/aspetto"
+import { BadgeCategoria, BadgeTag, ICONE_CATEGORIA, ICONE_STATO, LogoServizio } from "../componenti/aspetto"
 import { DialogoAttesa, DialogoChiusura, RiquadroAttesa } from "../componenti/attesa"
 import { MenuAzioniTask } from "../componenti/azioni-task"
 import { GruppoAvatar, NomiPersone, ScegliPersone } from "../componenti/persone"
 import { DialogoSollecito, useSollecitabili } from "../componenti/solleciti"
-import { SelettoreCategoria, SelettoreData, SelettorePriorita, SelettoreRicorrenza, SelettoreStato, Chip } from "../componenti/selettori"
+import { SelettoreCategoria, SelettoreData, SelettorePriorita, SelettoreRicorrenza, SelettoreStato, SelettoreTag, Chip } from "../componenti/selettori"
 import { useAttivita } from "../contesto"
 import { messaggioErrore } from "../dati/api"
 import {
@@ -378,6 +379,13 @@ function Contenuto({
                 </span>
               </Chip>
             }
+          />
+        </Riga>
+        <Riga etichetta="Tag" icona={<IconaTag />}>
+          <SelettoreTag
+            valore={t.tag_ids}
+            onCambia={(ids) => void azioni.impostaTag(t, ids)}
+            trigger={<Chip vuoto={!t.tag_ids.length}>{t.tag_ids.length ? <BadgeTag ids={t.tag_ids} /> : "Aggiungi tag"}</Chip>}
           />
         </Riga>
         {!t.padre_id ? (

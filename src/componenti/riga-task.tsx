@@ -8,7 +8,7 @@ import type { BozzaTask, Task } from "../tipi"
 import { cn } from "../ui/cn"
 import { Popover } from "../ui/popover"
 import { Suggerimento } from "../ui/suggerimento"
-import { BadgeCategoria, BandierinaPriorita, BarraProgresso, LogoServizio, Personale, SpuntaCompleta } from "./aspetto"
+import { BadgeCategoria, BadgeTag, BandierinaPriorita, BarraProgresso, LogoServizio, Personale, SpuntaCompleta } from "./aspetto"
 import { SegnaliTask } from "./attesa"
 import { MenuAzioniTask } from "./azioni-task"
 import { GruppoAvatar, ScegliPersone } from "./persone"
@@ -131,12 +131,14 @@ export function RigaTask({
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
             <SegnaliTask t={t} breve />
             {conCategoria ? <BadgeCategoria id={t.categoria_id} sottocategoria={t.sottocategoria_id} piccolo /> : null}
+            <BadgeTag ids={t.tag_ids} max={2} piccolo />
             {scad ? <span className={cn("text-xs", scad.tono)}>{scad.testo}</span> : null}
             <BarraProgresso t={t} conTesto />
           </div>
         </div>
 
         <div className="hidden shrink-0 items-center gap-3 sm:flex">
+          <BadgeTag ids={t.tag_ids} max={3} piccolo className="hidden justify-end lg:inline-flex" />
           {conCategoria ? <BadgeCategoria id={t.categoria_id} sottocategoria={t.sottocategoria_id} className="max-w-[12rem]" /> : null}
           <BarraProgresso t={t} conTesto />
         </div>
