@@ -1,13 +1,13 @@
 "use client"
 
 import {
+  ArrowLeft,
   ArrowUpRight,
   Bell,
   BellOff,
   BellRing,
   Building2,
   CalendarDays,
-  ChevronLeft,
   Clock,
   Flag,
   Hourglass,
@@ -64,12 +64,24 @@ import { Checklist } from "./checklist"
 import { Sottotask } from "./sottotask"
 import { Storico } from "./storico"
 
-/** Dettaglio di un'attività a pannello laterale (stile ClickUp): campi a sinistra, chat e storico a destra. */
+/**
+ * Dettaglio di un'attività a pannello laterale (stile ClickUp): campi a sinistra, chat e storico a destra.
+ * Tiene la cronologia delle attività aperte una dall'altra (madre, sottoattività, dipendenze) così la
+ * freccia in alto torna alla precedente; sulla prima chiude il pannello.
+ */
 export function PannelloTask({ id, onChiudi, onApri }: { id: string | null; onChiudi: () => void; onApri: (id: string) => void }) {
   const { perId, api } = useAttivita()
   const [extra, setExtra] = useState<Task | null>(null)
   const [errore, setErrore] = useState<string | null>(null)
   const caricato = id ? perId.get(id) : undefined
+
+  // Cronologia del pannello: si azzera alla chiusura; riaprire la penultima conta come «indietro».
+  const [pila, setPila] = useState<string[]>([])
+  useEffect(() => {
+    setPila((p) => (!id ? [] : p.at(-1) === id ? p : p.at(-2) === id ? p.slice(0, -1) : [...p, id]))
+  }, [id])
+  const precedente = pila.length > 1 && pila.at(-1) === id ? pila.at(-2) : undefined
+  const indietro = precedente ? () => onApri(precedente) : onChiudi
 
   // Attività non tra quelle caricate (archivio, completate da tempo, cestino): la si chiede a parte.
   useEffect(() => {
@@ -96,7 +108,7 @@ export function PannelloTask({ id, onChiudi, onApri }: { id: string | null; onCh
   return (
     <Pannello aperto={!!id} onChiudi={onChiudi} titolo={t?.titolo ?? "Attività"}>
       {t ? (
-        <Contenuto key={t.id} t={t} onApri={onApri} />
+        <Contenuto key={t.id} t={t} onApri={onApri} onIndietro={indietro} conPrecedente={!!precedente} />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm text-muted-foreground">
           {errore ? (
@@ -115,7 +127,18 @@ export function PannelloTask({ id, onChiudi, onApri }: { id: string | null; onCh
   )
 }
 
-function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
+/** Contenuto del pannello; `onIndietro` torna all'attività aperta prima (o chiude se `conPrecedente` è falso). */
+function Contenuto({
+  t,
+  onApri,
+  onIndietro,
+  conPrecedente,
+}: {
+  t: Task
+  onApri: (id: string) => void
+  onIndietro: () => void
+  conPrecedente: boolean
+}) {
   const ctx = useAttivita()
   const { azioni, me, persona, perId, tasks, config, base, categoria, stato } = ctx
   const [scheda, setScheda] = useState<"dettagli" | "chat" | "storico">("dettagli")
@@ -152,9 +175,11 @@ function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
 
   const intestazione = (
     <div className="flex items-center gap-2 border-b border-border px-3 py-2 sm:px-4">
-      <ChiudiPannello className="rounded-md p-1.5 text-muted-foreground hover:bg-accent sm:hidden" aria-label="Chiudi">
-        <ChevronLeft className="h-5 w-5" />
-      </ChiudiPannello>
+      <Suggerimento testo={conPrecedente ? "Torna all'attività di prima" : "Chiudi"}>
+        <Bottone variante="fantasma" misura="icona-sm" onClick={onIndietro} aria-label="Indietro" className="-ml-1 shrink-0 text-muted-foreground hover:text-foreground">
+          <ArrowLeft />
+        </Bottone>
+      </Suggerimento>
       <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
         <BadgeCategoria id={t.categoria_id} sottocategoria={t.sottocategoria_id} />
         {padre ? (
@@ -182,7 +207,8 @@ function Contenuto({ t, onApri }: { t: Task; onApri: (id: string) => void }) {
       ) : null}
       {sollecitabili.length ? <DialogoSollecito t={t} aperto={sollecito} onChiudi={() => setSollecito(false)} /> : null}
       <MenuAzioniTask t={t} />
-      <ChiudiPannello className="hidden rounded-md p-1.5 text-muted-foreground hover:bg-accent sm:block" aria-label="Chiudi">
+      {/* Su telefono la X serve solo quando la freccia torna a un'altra attività invece di chiudere. */}
+      <ChiudiPannello className={cn("rounded-md p-1.5 text-muted-foreground hover:bg-accent sm:block", !conPrecedente && "hidden")} aria-label="Chiudi">
         <X className="h-4 w-4" />
       </ChiudiPannello>
     </div>
