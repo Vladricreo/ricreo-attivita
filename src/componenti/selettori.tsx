@@ -1,8 +1,8 @@
 "use client"
 
-import { Building2, CalendarDays, Check, Flag, Plus, Repeat, X } from "lucide-react"
+import { Building2, CalendarDays, Check, Flag, Repeat, X } from "lucide-react"
 import { useState, type ReactNode } from "react"
-import { colore, ELENCO_COLORI } from "../colori"
+import { colore } from "../colori"
 import { useAttivita } from "../contesto"
 import {
   aggiungiGiorniIso,
@@ -16,11 +16,8 @@ import {
   prossimaOccorrenza,
   UNITA,
 } from "../regole"
-import { messaggioErrore } from "../dati/api"
-import type { Colore, Priorita, UnitaRicorrenza } from "../tipi"
-import { avviso } from "../ui/avvisi"
+import type { Priorita, UnitaRicorrenza } from "../tipi"
 import { CalendarioMini } from "../ui/calendario-mini"
-import { Campo } from "../ui/campi"
 import { cn } from "../ui/cn"
 import { Menu, MenuEtichetta, MenuSeparatore, MenuVoce } from "../ui/menu"
 import { Popover } from "../ui/popover"
@@ -192,114 +189,6 @@ export function SelettoreCategoria({
           </div>
         )
       })}
-    </Popover>
-  )
-}
-
-/** Nome di un tag confrontabile: senza spazi ai lati e senza badare alle maiuscole (come l'indice unico nel database). */
-export const chiaveTag = (nome: string) => nome.trim().toLocaleLowerCase("it")
-
-/**
- * Sceglie i tag di un'attività (più di uno): ricerca, spunta e "Crea «…»" se il nome non c'è ancora.
- * I tag archiviati non si propongono più, ma restano in elenco (da togliere) se l'attività li ha.
- */
-export function SelettoreTag({ valore, onCambia, trigger }: { valore: string[]; onCambia: (ids: string[]) => void; trigger: ReactNode }) {
-  const { base, api, ricarica } = useAttivita()
-  const [aperto, setAperto] = useState(false)
-  const [cerca, setCerca] = useState("")
-  const [creando, setCreando] = useState(false)
-  const tutti = base?.tag ?? []
-  const filtro = chiaveTag(cerca)
-  const elenco = tutti.filter((g) => (!g.archiviato_at || valore.includes(g.id)) && (!filtro || chiaveTag(g.nome).includes(filtro)))
-  const uguale = filtro ? tutti.find((g) => chiaveTag(g.nome) === filtro) : undefined
-
-  const cambia = (id: string) => onCambia(valore.includes(id) ? valore.filter((x) => x !== id) : [...valore, id])
-
-  /** Crea il tag col colore meno usato e lo mette subito; se il nome c'è già (anche archiviato) usa quello. */
-  const crea = async () => {
-    const nome = cerca.trim()
-    if (!nome || creando) return
-    if (uguale) {
-      if (!uguale.archiviato_at && !valore.includes(uguale.id)) onCambia([...valore, uguale.id])
-      setCerca("")
-      return
-    }
-    setCreando(true)
-    try {
-      const usati = new Map<Colore, number>(ELENCO_COLORI.map((c) => [c, 0]))
-      for (const g of tutti) usati.set(g.colore, (usati.get(g.colore) ?? 0) + 1)
-      const col = ELENCO_COLORI.filter((c) => c !== "slate").sort((a, b) => (usati.get(a) ?? 0) - (usati.get(b) ?? 0))[0]
-      const nuovo = await api.creaTag(nome, col)
-      onCambia([...valore, nuovo.id])
-      setCerca("")
-      await ricarica("base")
-    } catch (e) {
-      avviso.errore(messaggioErrore(e))
-    } finally {
-      setCreando(false)
-    }
-  }
-
-  return (
-    <Popover
-      trigger={trigger}
-      aperto={aperto}
-      onCambia={(a) => {
-        setAperto(a)
-        if (!a) setCerca("")
-      }}
-      className="w-64 p-1"
-    >
-      <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">Tag</div>
-      <div className="px-1 pb-1">
-        <Campo
-          autoFocus
-          value={cerca}
-          maxLength={30}
-          placeholder="Cerca o crea un tag…"
-          className="h-8"
-          onChange={(e) => setCerca(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault()
-              // Invio aggiunge o crea, mai toglie: con un nome già esistente lo mette, altrimenti lo crea.
-              void crea()
-            }
-          }}
-        />
-      </div>
-      <div className="max-h-64 overflow-y-auto">
-        {elenco.map((g) => (
-          <button
-            key={g.id}
-            type="button"
-            disabled={creando}
-            onClick={() => cambia(g.id)}
-            className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50", valore.includes(g.id) && "bg-accent/60")}
-          >
-            <span className={cn("h-2 w-2 shrink-0 rounded-full", colore(g.colore).punto)} />
-            <span className={cn("flex-1 truncate", g.archiviato_at && "text-muted-foreground line-through")}>{g.nome}</span>
-            {valore.includes(g.id) ? <Check className="h-4 w-4 text-primary" /> : null}
-          </button>
-        ))}
-        {!elenco.length && !filtro ? <div className="px-2 py-1.5 text-sm text-muted-foreground">Nessun tag: scrivi un nome per crearlo.</div> : null}
-        {filtro && !uguale ? (
-          <button
-            type="button"
-            disabled={creando}
-            onClick={() => void crea()}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4 text-muted-foreground" />
-            <span className="flex-1 truncate">
-              Crea «{cerca.trim()}»
-            </span>
-          </button>
-        ) : null}
-        {uguale?.archiviato_at && !valore.includes(uguale.id) ? (
-          <div className="px-2 py-1.5 text-xs text-muted-foreground">«{uguale.nome}» è archiviato: un admin o un manager può ripristinarlo.</div>
-        ) : null}
-      </div>
     </Popover>
   )
 }

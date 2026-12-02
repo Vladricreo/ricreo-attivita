@@ -50,6 +50,7 @@ import { logoServizio, PRIORITA, progresso, vociMancanti } from "../regole"
 import type { Priorita, Task, TipoStato } from "../tipi"
 import { cn } from "../ui/cn"
 import { Suggerimento } from "../ui/suggerimento"
+import { EtichettaTag } from "./tag"
 
 /** Icone disponibili per le categorie: la chiave (kebab-case) è quella salvata in `tasks.categorie.icona`. */
 export const ICONE_CATEGORIA: Record<string, LucideIcon> = {
@@ -121,7 +122,7 @@ export function BadgeCategoria({ id, sottocategoria, piccolo, className }: { id:
 }
 
 /**
- * Tag di un'attività come etichette colorate (tonde, per distinguerle dalla categoria).
+ * Tag di un'attività come etichette a colore pieno (tonde, per distinguerle dalla categoria).
  * Salta gli id che non conosce (tag appena creato da un collega, prima del ricaricamento); oltre `max` mostra "+N".
  */
 export function BadgeTag({ ids, max, piccolo, className }: { ids: string[] | null | undefined; max?: number; piccolo?: boolean; className?: string }) {
@@ -134,9 +135,7 @@ export function BadgeTag({ ids, max, piccolo, className }: { ids: string[] | nul
   return (
     <span className={cn("inline-flex min-w-0 flex-wrap items-center gap-1", className)}>
       {mostrati.map((g) => (
-        <span key={g.id} className={cn("inline-flex max-w-[10rem] items-center truncate rounded-full border font-medium", misura, colore(g.colore).badge)}>
-          <span className="truncate">{g.nome}</span>
-        </span>
+        <EtichettaTag key={g.id} g={g} piccolo={piccolo} />
       ))}
       {altri > 0 ? (
         <Suggerimento testo={tutti.slice(mostrati.length).map((g) => g.nome).join(", ")}>

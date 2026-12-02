@@ -92,6 +92,12 @@ function Interna({ titolo = "Attività", descrizione, azioni: azioniExtra }: { t
   const percorso = usePathname()
   const [vistaSalvata, setVistaSalvata] = usePersistito<Vista>(`${config.app}:vista`, "lista", eVista)
   const [filtri, setFiltri] = usePersistito<Filtri>(`${config.app}:filtri`, FILTRI_VUOTI, filtriValidi)
+  // Un tag eliminato resterebbe nel filtro salvato e nasconderebbe tutto: quando arrivano i tag, lo si toglie.
+  useEffect(() => {
+    if (!base || !filtri.tag?.length) return
+    const validi = filtri.tag.filter((id) => base.tag.some((g) => g.id === id))
+    if (validi.length !== filtri.tag.length) setFiltri((f) => ({ ...f, tag: validi }))
+  }, [base, filtri.tag, setFiltri])
   const [raggruppa, setRaggruppa] = usePersistito<Raggruppa>(`${config.app}:raggruppa`, "fascia")
   const [colonne, setColonne] = usePersistito<ColonneBacheca>(`${config.app}:colonne`, "stato")
   const [scelta, setScelta] = useState<Vista | null>(null)

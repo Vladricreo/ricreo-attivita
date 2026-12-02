@@ -30,7 +30,8 @@ import { DialogoAttesa, DialogoChiusura, RiquadroAttesa } from "../componenti/at
 import { MenuAzioniTask } from "../componenti/azioni-task"
 import { GruppoAvatar, NomiPersone, ScegliPersone } from "../componenti/persone"
 import { DialogoSollecito, useSollecitabili } from "../componenti/solleciti"
-import { SelettoreCategoria, SelettoreData, SelettorePriorita, SelettoreRicorrenza, SelettoreStato, SelettoreTag, Chip } from "../componenti/selettori"
+import { SelettoreCategoria, SelettoreData, SelettorePriorita, SelettoreRicorrenza, SelettoreStato, Chip } from "../componenti/selettori"
+import { SelettoreTag } from "../componenti/tag"
 import { useAttivita } from "../contesto"
 import { messaggioErrore } from "../dati/api"
 import {

@@ -1,10 +1,11 @@
 import type { Colore } from "./tipi"
 
 /**
+ * pieno: sfondo pieno con testo nero o bianco, scelto per il contrasto (tag).
  * Classi Tailwind scritte per intero (il compilatore le trova solo così) per i colori di categorie,
  * sottocategorie e stati. Le app devono includere modules/attivita/src nella scansione di Tailwind.
  */
-type Toni = { badge: string; punto: string; barra: string; testo: string; tenue: string; anello: string }
+type Toni = { badge: string; punto: string; barra: string; testo: string; tenue: string; anello: string; pieno: string }
 
 export const COLORI: Record<Colore, Toni> = {
   slate: {
@@ -14,6 +15,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-slate-600 dark:text-slate-400",
     tenue: "bg-slate-500/5",
     anello: "ring-slate-500/40",
+    pieno: "border-slate-500 bg-slate-500 text-white",
   },
   red: {
     badge: "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300",
@@ -22,6 +24,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-red-600 dark:text-red-400",
     tenue: "bg-red-500/5",
     anello: "ring-red-500/40",
+    pieno: "border-red-500 bg-red-500 text-white",
   },
   orange: {
     badge: "border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-300",
@@ -30,6 +33,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-orange-600 dark:text-orange-400",
     tenue: "bg-orange-500/5",
     anello: "ring-orange-500/40",
+    pieno: "border-orange-500 bg-orange-500 text-black",
   },
   amber: {
     badge: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
@@ -38,6 +42,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-amber-600 dark:text-amber-400",
     tenue: "bg-amber-500/5",
     anello: "ring-amber-500/40",
+    pieno: "border-amber-500 bg-amber-500 text-black",
   },
   yellow: {
     badge: "border-yellow-500/30 bg-yellow-500/10 text-yellow-700 dark:text-yellow-300",
@@ -46,6 +51,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-yellow-600 dark:text-yellow-400",
     tenue: "bg-yellow-500/5",
     anello: "ring-yellow-500/40",
+    pieno: "border-yellow-500 bg-yellow-500 text-black",
   },
   lime: {
     badge: "border-lime-500/30 bg-lime-500/10 text-lime-700 dark:text-lime-300",
@@ -54,6 +60,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-lime-600 dark:text-lime-400",
     tenue: "bg-lime-500/5",
     anello: "ring-lime-500/40",
+    pieno: "border-lime-500 bg-lime-500 text-black",
   },
   emerald: {
     badge: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
@@ -62,6 +69,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-emerald-600 dark:text-emerald-400",
     tenue: "bg-emerald-500/5",
     anello: "ring-emerald-500/40",
+    pieno: "border-emerald-500 bg-emerald-500 text-black",
   },
   teal: {
     badge: "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300",
@@ -70,6 +78,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-teal-600 dark:text-teal-400",
     tenue: "bg-teal-500/5",
     anello: "ring-teal-500/40",
+    pieno: "border-teal-500 bg-teal-500 text-black",
   },
   sky: {
     badge: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
@@ -78,6 +87,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-sky-600 dark:text-sky-400",
     tenue: "bg-sky-500/5",
     anello: "ring-sky-500/40",
+    pieno: "border-sky-500 bg-sky-500 text-black",
   },
   blue: {
     badge: "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300",
@@ -86,6 +96,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-blue-600 dark:text-blue-400",
     tenue: "bg-blue-500/5",
     anello: "ring-blue-500/40",
+    pieno: "border-blue-500 bg-blue-500 text-white",
   },
   indigo: {
     badge: "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
@@ -94,6 +105,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-indigo-600 dark:text-indigo-400",
     tenue: "bg-indigo-500/5",
     anello: "ring-indigo-500/40",
+    pieno: "border-indigo-500 bg-indigo-500 text-white",
   },
   violet: {
     badge: "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300",
@@ -102,6 +114,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-violet-600 dark:text-violet-400",
     tenue: "bg-violet-500/5",
     anello: "ring-violet-500/40",
+    pieno: "border-violet-500 bg-violet-500 text-white",
   },
   fuchsia: {
     badge: "border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300",
@@ -110,6 +123,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-fuchsia-600 dark:text-fuchsia-400",
     tenue: "bg-fuchsia-500/5",
     anello: "ring-fuchsia-500/40",
+    pieno: "border-fuchsia-500 bg-fuchsia-500 text-white",
   },
   pink: {
     badge: "border-pink-500/30 bg-pink-500/10 text-pink-700 dark:text-pink-300",
@@ -118,6 +132,7 @@ export const COLORI: Record<Colore, Toni> = {
     testo: "text-pink-600 dark:text-pink-400",
     tenue: "bg-pink-500/5",
     anello: "ring-pink-500/40",
+    pieno: "border-pink-500 bg-pink-500 text-white",
   },
 }
 
