@@ -134,8 +134,9 @@ function SezioneTag({ gestisce, fai }: { gestisce: boolean; fai: (fn: () => Prom
     } catch {
       // Il conteggio serve solo per la domanda: si chiede comunque.
     }
-    const su = n === 1 ? "su 1 attività" : `su ${n} attività`
-    if (!window.confirm(`Eliminare il tag «${g.nome}»? ${n ? `È ${su} e verrà tolto.` : "Non è su nessuna attività."} Non si può annullare.`)) return
+    // Il conteggio vede solo le attività visibili a chi elimina (non le personali degli altri, ad esempio).
+    const quante = n ? `È su ${n === 1 ? "1 attività" : `${n} attività`} tra quelle che vedi.` : "Non è su nessuna attività tra quelle che vedi."
+    if (!window.confirm(`Eliminare il tag «${g.nome}»? ${quante} Verrà tolto da tutte le attività che lo hanno. Non si può annullare.`)) return
     await fai(() => api.eliminaTag(g.id))
   }
 

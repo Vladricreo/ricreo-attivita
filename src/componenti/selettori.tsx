@@ -262,8 +262,8 @@ export function SelettoreTag({ valore, onCambia, trigger }: { valore: string[]; 
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault()
-              if (elenco.length === 1 && !uguale) cambia(elenco[0].id)
-              else void crea()
+              // Invio aggiunge o crea, mai toglie: con un nome già esistente lo mette, altrimenti lo crea.
+              void crea()
             }
           }}
         />
@@ -273,8 +273,9 @@ export function SelettoreTag({ valore, onCambia, trigger }: { valore: string[]; 
           <button
             key={g.id}
             type="button"
+            disabled={creando}
             onClick={() => cambia(g.id)}
-            className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent", valore.includes(g.id) && "bg-accent/60")}
+            className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50", valore.includes(g.id) && "bg-accent/60")}
           >
             <span className={cn("h-2 w-2 shrink-0 rounded-full", colore(g.colore).punto)} />
             <span className={cn("flex-1 truncate", g.archiviato_at && "text-muted-foreground line-through")}>{g.nome}</span>

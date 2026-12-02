@@ -381,13 +381,7 @@ function Contenuto({
             }
           />
         </Riga>
-        <Riga etichetta="Tag" icona={<IconaTag />}>
-          <SelettoreTag
-            valore={t.tag_ids}
-            onCambia={(ids) => void azioni.impostaTag(t, ids)}
-            trigger={<Chip vuoto={!t.tag_ids.length}>{t.tag_ids.length ? <BadgeTag ids={t.tag_ids} /> : "Aggiungi tag"}</Chip>}
-          />
-        </Riga>
+        <RigaTag t={t} />
         {!t.padre_id ? (
           <Riga etichetta="Ripeti" icona={<Repeat />}>
             {bloccata ? (
@@ -568,6 +562,30 @@ function Riga({ etichetta, icona, children }: { etichetta: string; icona: ReactN
       </span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
+  )
+}
+
+/**
+ * Tag dell'attività. Tiene in locale l'ultima scelta: le attività fuori lista (archivio, cestino) non si
+ * aggiornano dal tempo reale, e senza questo ogni modifica partirebbe dai tag di quando è stata aperta.
+ */
+function RigaTag({ t }: { t: Task }) {
+  const { azioni, tag } = useAttivita()
+  const [scelti, setScelti] = useState(t.tag_ids)
+  useEffect(() => setScelti(t.tag_ids), [t.tag_ids])
+  const noti = scelti.filter((id) => tag(id))
+  return (
+    <Riga etichetta="Tag" icona={<IconaTag />}>
+      <SelettoreTag
+        valore={scelti}
+        onCambia={(ids) => {
+          const prima = scelti
+          setScelti(ids)
+          void azioni.impostaTag({ ...t, tag_ids: prima }, ids)
+        }}
+        trigger={<Chip vuoto={!noti.length}>{noti.length ? <BadgeTag ids={noti} /> : "Aggiungi tag"}</Chip>}
+      />
+    </Riga>
   )
 }
 
