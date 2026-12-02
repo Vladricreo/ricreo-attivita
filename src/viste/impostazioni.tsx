@@ -1,14 +1,15 @@
 "use client"
 
-import { Archive, Eye, Plus, RotateCcw } from "lucide-react"
+import { Archive, Eye, Plus, RotateCcw, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { colore, ELENCO_COLORI } from "../colori"
 import { SezioneGoogle } from "../componenti/google"
 import { SezioneRuoli } from "../componenti/ruoli"
+import { chiaveTag } from "../componenti/selettori"
 import { useAttivita } from "../contesto"
 import { messaggioErrore } from "../dati/api"
 import { eAdmin, eManager } from "../regole"
-import type { Colore, Sottocategoria } from "../tipi"
+import type { Colore, Sottocategoria, Tag } from "../tipi"
 import { avviso } from "../ui/avvisi"
 import { Bottone } from "../ui/bottone"
 import { cn } from "../ui/cn"
@@ -100,7 +101,113 @@ export function VistaImpostazioni() {
           })}
         </div>
       </section>
+
+      <SezioneTag gestisce={admin || manager} fai={fai} />
     </div>
+  )
+}
+
+/**
+ * Tag delle attività: chiunque ne crea di nuovi; admin e manager li rinominano, ricolorano,
+ * archiviano (non si propongono più) o eliminano (spariscono da tutte le attività).
+ */
+function SezioneTag({ gestisce, fai }: { gestisce: boolean; fai: (fn: () => Promise<unknown>) => Promise<void> }) {
+  const { base, api } = useAttivita()
+  const [nuovo, setNuovo] = useState("")
+  const tag = [...(base?.tag ?? [])].sort((a, b) => Number(!!a.archiviato_at) - Number(!!b.archiviato_at) || a.ordine - b.ordine || a.nome.localeCompare(b.nome))
+
+  const crea = () => {
+    const nome = nuovo.trim()
+    if (!nome) return
+    if (tag.some((g) => chiaveTag(g.nome) === chiaveTag(nome))) return avviso.errore("Esiste già un tag con questo nome.")
+    setNuovo("")
+    const usati = new Map<Colore, number>()
+    for (const g of tag) usati.set(g.colore, (usati.get(g.colore) ?? 0) + 1)
+    const col = ELENCO_COLORI.filter((c) => c !== "slate").sort((a, b) => (usati.get(a) ?? 0) - (usati.get(b) ?? 0))[0]
+    void fai(() => api.creaTag(nome, col))
+  }
+
+  const elimina = async (g: Tag) => {
+    let n = 0
+    try {
+      n = await api.quanteConTag(g.id)
+    } catch {
+      // Il conteggio serve solo per la domanda: si chiede comunque.
+    }
+    const su = n === 1 ? "su 1 attività" : `su ${n} attività`
+    if (!window.confirm(`Eliminare il tag «${g.nome}»? ${n ? `È ${su} e verrà tolto.` : "Non è su nessuna attività."} Non si può annullare.`)) return
+    await fai(() => api.eliminaTag(g.id))
+  }
+
+  return (
+    <section className="rounded-lg border border-border bg-card">
+      <div className="border-b border-border px-4 py-3">
+        <h3 className="text-sm font-semibold">Tag</h3>
+        <p className="text-xs text-muted-foreground">
+          Etichette libere da mettere alle attività, valide in tutte le app. Chiunque ne crea; {gestisce ? "tu" : "admin e manager"} li
+          rinomini, ricolori, archivi o elimini.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 px-4 py-3">
+        {tag.map((g) => (
+          <ChipTag key={`${g.id}:${g.nome}:${g.colore}`} g={g} modificabile={gestisce} onSalva={(x) => void fai(() => api.salvaTag(x))} onElimina={() => void elimina(g)} />
+        ))}
+        <span className="inline-flex items-center gap-1">
+          <input
+            value={nuovo}
+            maxLength={30}
+            onChange={(e) => setNuovo(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && crea()}
+            placeholder="Nuovo tag"
+            className="h-7 w-40 rounded-md border border-dashed border-border bg-transparent px-2 text-xs outline-hidden focus:border-input focus:ring-1 focus:ring-ring"
+          />
+          <Plus className="h-3.5 w-3.5 text-muted-foreground" />
+        </span>
+      </div>
+    </section>
+  )
+}
+
+function ChipTag({ g, modificabile, onSalva, onElimina }: { g: Tag; modificabile: boolean; onSalva: (t: Tag) => void; onElimina: () => void }) {
+  const [nome, setNome] = useState(g.nome)
+  const classi = cn("rounded-full border px-2 py-0.5 text-xs font-medium", colore(g.colore).badge, g.archiviato_at && "opacity-50 line-through")
+  if (!modificabile) return <span className={classi}>{g.nome}</span>
+  const salvaNome = () => nome.trim() && nome.trim() !== g.nome && onSalva({ ...g, nome: nome.trim() })
+  return (
+    <Popover
+      className="w-64"
+      trigger={
+        <button type="button" className={cn(classi, "hover:opacity-80")}>
+          {g.nome}
+        </button>
+      }
+    >
+      <div className="space-y-2">
+        <input
+          value={nome}
+          maxLength={30}
+          onChange={(e) => setNome(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && salvaNome()}
+          className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm"
+        />
+        <div className="grid grid-cols-7 gap-1.5">
+          {ELENCO_COLORI.map((c) => (
+            <button key={c} type="button" onClick={() => onSalva({ ...g, colore: c })} className={cn("h-5 w-5 rounded-full", colore(c).punto, c === g.colore && "ring-2 ring-foreground ring-offset-1 ring-offset-background")} aria-label={c} />
+          ))}
+        </div>
+        <div className="flex flex-wrap justify-between gap-1">
+          <Bottone variante="fantasma" misura="sm" onClick={() => onSalva({ ...g, archiviato_at: g.archiviato_at ? null : new Date().toISOString() })}>
+            {g.archiviato_at ? <RotateCcw /> : <Archive />} {g.archiviato_at ? "Ripristina" : "Archivia"}
+          </Bottone>
+          <Bottone variante="fantasma" misura="sm" className="text-destructive" onClick={onElimina}>
+            <Trash2 /> Elimina
+          </Bottone>
+          <Bottone misura="sm" onClick={salvaNome}>
+            Salva
+          </Bottone>
+        </div>
+      </div>
+    </Popover>
   )
 }
 

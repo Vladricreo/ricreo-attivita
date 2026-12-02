@@ -177,13 +177,19 @@ function Interna({ titolo = "Attività", descrizione, azioni: azioniExtra }: { t
   ]
   const etichettaPersona = sceltePersona.find((s) => s.id === filtri.persona)?.label ?? persona(filtri.persona)?.nome ?? "Persona"
 
-  const filtroAttivo = (cosa: keyof Pick<Filtri, "categorie" | "sottocategorie" | "priorita" | "stati">, v: string) => (filtri[cosa] as string[]).includes(v)
-  const toggleFiltro = (cosa: keyof Pick<Filtri, "categorie" | "sottocategorie" | "priorita" | "stati">, v: string) =>
-    setFiltri((f) => ({ ...f, [cosa]: (f[cosa] as string[]).includes(v) ? (f[cosa] as string[]).filter((x) => x !== v) : [...(f[cosa] as string[]), v] }))
+  // "tag" può mancare nei filtri salvati prima dei tag: si legge come lista vuota.
+  type ChiaveFiltro = keyof Pick<Filtri, "categorie" | "sottocategorie" | "tag" | "priorita" | "stati">
+  const filtroAttivo = (cosa: ChiaveFiltro, v: string) => ((filtri[cosa] ?? []) as string[]).includes(v)
+  const toggleFiltro = (cosa: ChiaveFiltro, v: string) =>
+    setFiltri((f) => {
+      const prima = (f[cosa] ?? []) as string[]
+      return { ...f, [cosa]: prima.includes(v) ? prima.filter((x) => x !== v) : [...prima, v] }
+    })
 
   const nFiltri = quantiFiltri(filtri)
   const azzera = () => setFiltri((f) => ({ ...FILTRI_VUOTI, persona: f.persona, testo: f.testo }))
   const sottocategorie = (base?.sottocategorie ?? []).filter((s) => !s.archiviata_at && (!filtri.categorie.length || filtri.categorie.includes(s.categoria_id)))
+  const tagFiltro = (base?.tag ?? []).filter((g) => !g.archiviato_at || (filtri.tag ?? []).includes(g.id))
 
   // Filtri attivi come chip da togliere sotto la barra.
   const chipAttivi: { chiave: string; gruppo: string; label: string; punto?: string; togli: () => void }[] = [
@@ -194,6 +200,10 @@ function Interna({ titolo = "Attività", descrizione, azioni: azioniExtra }: { t
     ...filtri.sottocategorie.map((id) => {
       const s = base?.sottocategorie.find((x) => x.id === id)
       return { chiave: `s:${id}`, gruppo: "Sottocategoria", label: s?.nome ?? id, punto: colore(s?.colore).punto, togli: () => toggleFiltro("sottocategorie", id) }
+    }),
+    ...(filtri.tag ?? []).map((id) => {
+      const g = base?.tag.find((x) => x.id === id)
+      return { chiave: `t:${id}`, gruppo: "Tag", label: g?.nome ?? id, punto: colore(g?.colore).punto, togli: () => toggleFiltro("tag", id) }
     }),
     ...filtri.priorita.map((p) => ({ chiave: `p:${p}`, gruppo: "Priorità", label: PRIORITA[p].label, punto: PRIORITA[p].punto, togli: () => toggleFiltro("priorita", p) })),
     ...filtri.stati.map((id) => {
@@ -388,6 +398,15 @@ function Interna({ titolo = "Attività", descrizione, azioni: azioniExtra }: { t
                       {sottocategorie.map((s) => (
                         <Pillola key={s.id} attiva={filtroAttivo("sottocategorie", s.id)} onClick={() => toggleFiltro("sottocategorie", s.id)} punto={colore(s.colore).punto}>
                           {s.nome}
+                        </Pillola>
+                      ))}
+                    </GruppoFiltro>
+                  ) : null}
+                  {tagFiltro.length ? (
+                    <GruppoFiltro titolo="Tag" icona={Tag}>
+                      {tagFiltro.map((g) => (
+                        <Pillola key={g.id} attiva={filtroAttivo("tag", g.id)} onClick={() => toggleFiltro("tag", g.id)} punto={colore(g.colore).punto}>
+                          {g.nome}
                         </Pillola>
                       ))}
                     </GruppoFiltro>
