@@ -3,8 +3,10 @@
 import { AlarmClock, CalendarClock, CircleCheck, Clock, ListTodo, Target, type LucideIcon } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { colore, GRAFICO } from "../colori"
+import { BadgeTag } from "../componenti/aspetto"
 import { AvatarPersona } from "../componenti/persone"
 import { testoScadenza } from "../componenti/riga-task"
+import { EtichettaTag } from "../componenti/tag"
 import { useAttivita } from "../contesto"
 import { messaggioErrore } from "../dati/api"
 import { filtra, type Filtri } from "../filtri"
@@ -102,6 +104,24 @@ export function VistaDashboard({ filtri, onApri }: { filtri: Filtri; onApri: (t:
     return [...m.values()].sort((a, b) => b.tot - a.tot)
   }, [aperte, oggi])
   const maxCarico = Math.max(1, ...carico.map((c) => c.tot))
+
+  // Aperte per tag (un'attività con più tag conta in ognuno), più le scadute; i tag senza aperte non compaiono.
+  const perTag = useMemo(() => {
+    const m = new Map<string, { tot: number; scadute: number }>()
+    for (const t of aperte)
+      for (const id of t.tag_ids ?? []) {
+        const r = m.get(id) ?? { tot: 0, scadute: 0 }
+        r.tot++
+        if (scaduta(t, oggi)) r.scadute++
+        m.set(id, r)
+      }
+    return (base?.tag ?? [])
+      .filter((g) => m.has(g.id))
+      .map((g) => ({ g, ...m.get(g.id)! }))
+      .sort((a, b) => b.tot - a.tot || a.g.nome.localeCompare(b.g.nome, "it"))
+  }, [aperte, base, oggi])
+  const maxTag = Math.max(1, ...perTag.map((x) => x.tot))
+  const senzaTag = aperte.filter((t) => !(t.tag_ids ?? []).length).length
 
   const vecchieScadute = useMemo(() => aperte.filter((t) => scaduta(t, oggi)).sort((a, b) => a.scadenza!.localeCompare(b.scadenza!)).slice(0, 8), [aperte, oggi])
   const ferme = useMemo(() => aperte.filter((t) => t.stato_tipo === "bloccato" || t.stato_tipo === "revisione").slice(0, 8), [aperte])
@@ -238,6 +258,38 @@ export function VistaDashboard({ filtri, onApri }: { filtri: Filtri; onApri: (t:
         </section>
       </div>
 
+      {base?.tag.length ? (
+        <section className="rounded-lg border border-border bg-card p-4">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold">Aperte per tag</h3>
+            {perTag.length && senzaTag ? <span className="text-[11px] text-muted-foreground">{plurale(senzaTag, "aperta senza tag", "aperte senza tag")}</span> : null}
+          </div>
+          {perTag.length ? (
+            <div className="grid grid-cols-1 gap-x-8 gap-y-2.5 md:grid-cols-2">
+              {perTag.map(({ g, tot, scadute }) => (
+                <div key={g.id} className="flex items-center gap-2">
+                  <span className="flex w-32 shrink-0 min-w-0">
+                    <EtichettaTag g={g} piccolo className="max-w-full truncate" />
+                  </span>
+                  <Suggerimento testo={`${plurale(tot, "aperta", "aperte")}${scadute ? ` · ${plurale(scadute, "scaduta", "scadute")}` : ""}`}>
+                    <div className="flex h-4 flex-1 cursor-default">
+                      <div className={cn("h-full rounded-r-[4px]", GRAFICO[g.colore])} style={{ width: `${(tot / maxTag) * 100}%` }} />
+                    </div>
+                  </Suggerimento>
+                  <span className="w-14 shrink-0 text-right text-xs tabular-nums">
+                    {tot}
+                    {scadute ? <span className="ml-1 text-red-600 dark:text-red-400">({scadute})</span> : null}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Nessuna attività aperta con un tag.</p>
+          )}
+          {perTag.some((x) => x.scadute) ? <p className="pt-2 text-[11px] text-muted-foreground">Tra parentesi le scadute. Un'attività con più tag conta in ognuno.</p> : null}
+        </section>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ElencoBreve titolo="Scadute da più tempo" vuoto="Nessuna attività scaduta." tasks={vecchieScadute} onApri={onApri} />
         <ElencoBreve titolo="Bloccate o da rivedere" vuoto="Niente di fermo." tasks={ferme} onApri={onApri} mostraStato />
@@ -291,6 +343,7 @@ function ElencoBreve({ titolo, vuoto, tasks, onApri, mostraStato }: { titolo: st
           return (
             <button key={t.id} type="button" onClick={() => onApri(t)} className="flex w-full items-center gap-2 border-b border-border/60 px-4 py-2 text-left text-sm last:border-b-0 hover:bg-accent/40">
               <span className="min-w-0 flex-1 truncate">{t.titolo}</span>
+              <BadgeTag ids={t.tag_ids} max={2} piccolo className="hidden shrink-0 flex-nowrap sm:inline-flex" />
               {mostraStato && st ? <span className={cn("shrink-0 text-xs", colore(st.colore).testo)}>{st.nome}</span> : null}
               {s ? <span className={cn("shrink-0 text-xs", s.tono)}>{s.testo}</span> : null}
             </button>
