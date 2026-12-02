@@ -185,6 +185,8 @@ export type BozzaTask = {
   descrizione?: string | null
   categoria_id?: string
   sottocategoria_id?: string | null
+  /** Tag da mettere subito (id di tasks.tag): li salva azioni.crea dopo la creazione, crea_task non li conosce. */
+  tag_ids?: string[]
   stato_id?: string
   priorita?: Priorita
   data_inizio?: string | null

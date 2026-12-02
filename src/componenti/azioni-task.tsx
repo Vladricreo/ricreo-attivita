@@ -60,6 +60,7 @@ export async function duplicaTask(ctx: ReturnType<typeof useAttivita>, t: Task):
       dati: t.dati,
       padre_id: t.padre_id,
       assegnatari: t.assegnatari.map((a) => a.user_id),
+      tag_ids: t.tag_ids,
       checklist: voci.map((v) => v.testo),
       sottotask: t.padre_id
         ? []

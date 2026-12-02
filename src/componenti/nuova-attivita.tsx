@@ -6,8 +6,6 @@ import { colore } from "../colori"
 import { useAttivita, useRichiedi } from "../contesto"
 import { dataBreve, descriviRicorrenza, PRIORITA, servizioDaTesto } from "../regole"
 import type { BozzaTask } from "../tipi"
-import { messaggioErrore } from "../dati/api"
-import { avviso } from "../ui/avvisi"
 import { Bottone } from "../ui/bottone"
 import { AreaTesto, Campo, Interruttore } from "../ui/campi"
 import { cn } from "../ui/cn"
@@ -48,7 +46,7 @@ export function NuovaAttivita({
   onCreata?: (id: string) => void
 }) {
   useRichiedi("tasks")
-  const { config, api, azioni, me, base, categoria, sottocategoria } = useAttivita()
+  const { config, azioni, me, base, categoria, sottocategoria } = useAttivita()
   const iniziale = (): BozzaTask => ({
     titolo: "",
     categoria_id: config.app,
@@ -63,7 +61,7 @@ export function NuovaAttivita({
   const [sotto, setSotto] = useState("")
   const [invio, setInvio] = useState(false)
   const [altre, setAltre] = useState(false)
-  // Tag scelti: si salvano dopo la creazione (crea_task non li conosce).
+  // Tag scelti: li salva azioni.crea subito dopo aver creato l'attività.
   const [tag, setTag] = useState<string[]>([])
   const sceltiAMano = useRef(false)
   useEffect(() => {
@@ -96,16 +94,9 @@ export function NuovaAttivita({
     if (!d.titolo.trim() || invio) return
     setInvio(true)
     const { sottocategoria_nome: _, ...resto } = d
-    const id = await azioni.crea({ ...resto, titolo: d.titolo.trim(), servizio: d.servizio ?? servizioDaTesto(`${d.titolo} ${d.descrizione ?? ""}`) })
+    const id = await azioni.crea({ ...resto, tag_ids: tag, titolo: d.titolo.trim(), servizio: d.servizio ?? servizioDaTesto(`${d.titolo} ${d.descrizione ?? ""}`) })
     setInvio(false)
     if (!id) return
-    if (tag.length) {
-      try {
-        await api.tagTask(id, tag, [])
-      } catch (e) {
-        avviso.errore(`Attività creata, ma i tag non sono stati salvati: ${messaggioErrore(e)}`)
-      }
-    }
     window.dispatchEvent(new CustomEvent(ATTIVITA_CREATA, { detail: { id } }))
     onCreata?.(id)
     if (altre) setD({ ...iniziale(), categoria_id: d.categoria_id, sottocategoria_id: d.sottocategoria_id, assegnatari: d.assegnatari })

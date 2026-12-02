@@ -280,7 +280,16 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
     const a: Azioni = {
       async crea(b) {
         try {
-          const id = await api.crea({ app_origine: configRef.current.app, ...b })
+          const { tag_ids: tagScelti, ...bozza } = b
+          const id = await api.crea({ app_origine: configRef.current.app, ...bozza })
+          // I tag prima di ricaricare la lista, così l'attività compare subito con i suoi badge.
+          if (tagScelti?.length) {
+            try {
+              await api.tagTask(id, tagScelti, [])
+            } catch (e) {
+              avviso.errore(`Attività creata, ma i tag non sono stati salvati: ${messaggioErrore(e)}`)
+            }
+          }
           const persone = [...(b.assegnatari ?? []), ...(b.sottotask ?? []).flatMap((s) => s.assegnatari ?? [])].filter((u) => u !== me)
           if (persone.length) configRef.current.dopo?.({ tipo: "assegnazione", taskId: id, utenti: [...new Set(persone)] })
           await caricaTasks()
