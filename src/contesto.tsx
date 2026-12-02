@@ -121,9 +121,15 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
     }
   }, [api])
 
+  // Tag: ultima scelta per attività ancora da salvare, e il giro di salvataggio in corso (vedi azioni.impostaTag).
+  const tagVoluti = useRef(new Map<string, string[]>())
+  const tagInSalvataggio = useRef(new Map<string, Promise<void>>())
+
   const caricaTasks = useCallback(async () => {
     try {
-      setTasks(await api.tasks(`${aggiungiGiorniIso(oggiIso(), -GIORNI_COMPLETATE)}T00:00:00Z`))
+      const caricate = await api.tasks(`${aggiungiGiorniIso(oggiIso(), -GIORNI_COMPLETATE)}T00:00:00Z`)
+      // Un ricaricamento a metà salvataggio mostrerebbe uno stato intermedio dei tag: vale l'ultima scelta.
+      setTasks(tagVoluti.current.size ? caricate.map((t) => (tagVoluti.current.has(t.id) ? { ...t, tag_ids: tagVoluti.current.get(t.id)! } : t)) : caricate)
       setErrore(null)
     } catch (e) {
       setErrore(messaggioErrore(e))
@@ -329,9 +335,33 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
         if (await prova(() => api.assegnatari(t.id, persone, t.assegnatari.map((x) => x.user_id))))
           if (nuovi.length) configRef.current.dopo?.({ tipo: "assegnazione", taskId: t.id, utenti: nuovi })
       },
+      /**
+       * Click rapidi: lo schermo cambia subito, il database si aggiorna un passo alla volta per attività.
+       * Ogni passo porta i tag dall'ultimo stato salvato all'ultima scelta, finché coincidono: così due
+       * richieste non si incrociano (aggiungi e togli lo stesso tag) e conta sempre l'ultimo click.
+       */
       async impostaTag(t, tag) {
         ritocca(t.id, { tag_ids: tag })
-        await prova(() => api.tagTask(t.id, tag, t.tag_ids))
+        tagVoluti.current.set(t.id, tag)
+        const inCorso = tagInSalvataggio.current.get(t.id)
+        if (inCorso) return inCorso
+        const giro = (async () => {
+          let salvati = t.tag_ids
+          try {
+            for (;;) {
+              const voluti = tagVoluti.current.get(t.id) ?? salvati
+              if (voluti.length === salvati.length && voluti.every((id) => salvati.includes(id))) break
+              if (!(await prova(() => api.tagTask(t.id, voluti, salvati), false))) break
+              salvati = voluti
+            }
+          } finally {
+            tagVoluti.current.delete(t.id)
+            tagInSalvataggio.current.delete(t.id)
+            presto("tasks")
+          }
+        })()
+        tagInSalvataggio.current.set(t.id, giro)
+        return giro
       },
       async osserva(t, si) {
         if (!me) return
