@@ -146,6 +146,35 @@ export function BadgeTag({ ids, max, piccolo, className }: { ids: string[] | nul
   )
 }
 
+/**
+ * Tag in forma compatta: un pallino pieno per tag (per barre e righe strette di calendario e Gantt).
+ * I nomi stanno nel `title` nativo, così si può usare anche dentro un altro Suggerimento.
+ */
+export function PuntiTag({ ids, max = 3, className }: { ids: string[] | null | undefined; max?: number; className?: string }) {
+  const { tag } = useAttivita()
+  const tutti = (ids ?? []).map((id) => tag(id)).filter((g): g is NonNullable<typeof g> => !!g)
+  if (!tutti.length) return null
+  const altri = tutti.length - max
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-0.5", className)} title={`Tag: ${tutti.map((g) => g.nome).join(", ")}`} aria-label={`Tag: ${tutti.map((g) => g.nome).join(", ")}`}>
+      {tutti.slice(0, max).map((g) => (
+        <span key={g.id} className={cn("h-2 w-2 shrink-0 rounded-full ring-1 ring-background", colore(g.colore).punto)} />
+      ))}
+      {altri > 0 ? <span className="text-[10px] font-medium leading-none opacity-70">+{altri}</span> : null}
+    </span>
+  )
+}
+
+/** Nomi dei tag di un'attività separati da virgola (per i suggerimenti); vuoto se non ne ha. */
+export function useNomiTag(): (ids: string[] | null | undefined) => string {
+  const { tag } = useAttivita()
+  return (ids) =>
+    (ids ?? [])
+      .map((id) => tag(id)?.nome)
+      .filter(Boolean)
+      .join(", ")
+}
+
 export function BadgeStato({ id, className }: { id: string; className?: string }) {
   const { stato } = useAttivita()
   const s = stato(id)

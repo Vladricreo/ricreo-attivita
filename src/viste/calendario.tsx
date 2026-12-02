@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, Clock, Inbox, Plus, Repeat } from "lucide-react"
 import { useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from "react"
 import { colore } from "../colori"
-import { BandierinaPriorita } from "../componenti/aspetto"
+import { BadgeTag, BandierinaPriorita, PuntiTag } from "../componenti/aspetto"
 import { GruppoAvatar } from "../componenti/persone"
 import { useAttivita } from "../contesto"
 import { righePrincipali, usePersistito } from "../filtri"
@@ -276,6 +276,7 @@ export function VistaCalendario({ filtrate, onApri }: { filtrate: Task[]; onApri
               >
                 <span className={cn("h-2 w-2 shrink-0 rounded-full", coloreDi(t).punto)} />
                 <span className="min-w-0 flex-1 truncate">{t.titolo}</span>
+                <PuntiTag ids={t.tag_ids} />
                 <BandierinaPriorita priorita={t.priorita} className="h-3 w-3" />
                 <GruppoAvatar ids={t.assegnatari.map((x) => x.user_id)} misura="xs" max={2} />
               </div>
@@ -508,6 +509,7 @@ function Barra({
           <span className="flex min-w-0 items-start gap-1">
             {v.fantasma ? <Repeat className="mt-0.5 h-3 w-3 shrink-0" /> : null}
             <span className={cn("break-words", altezza >= 4 ? "line-clamp-3" : "line-clamp-2", fattaOra && "line-through")}>{v.t.titolo}</span>
+            <PuntiTag ids={v.t.tag_ids} className="mt-1" />
           </span>
           <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-normal">
             {ora ? (
@@ -524,6 +526,7 @@ function Barra({
         <span className="flex min-w-0 flex-1 items-center gap-1 pl-1.5 pr-1">
           {v.fantasma ? <Repeat className="h-2.5 w-2.5 shrink-0" /> : null}
           <span className={cn("min-w-0 truncate", fattaOra && "line-through")}>{v.t.titolo}</span>
+          <PuntiTag ids={v.t.tag_ids} max={misura === "piccola" ? 2 : 3} />
           <BandierinaPriorita priorita={v.t.priorita} className={misura === "media" ? "h-3 w-3" : "h-2.5 w-2.5"} />
           {ora ? <span className="shrink-0 font-normal tabular-nums opacity-70">{ora}</span> : null}
           {avatar}
@@ -650,6 +653,7 @@ function SchedaVoce({ v, oggi, onApri, c }: { v: Voce; oggi: string; onApri: (t:
         </span>
         <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
           <span className={cn("shrink-0", c.testo)}>{categoria(v.t.categoria_id)?.nome}</span>
+          <BadgeTag ids={v.t.tag_ids} max={3} piccolo />
           {ora ? (
             <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
               <Clock className="h-3 w-3" />

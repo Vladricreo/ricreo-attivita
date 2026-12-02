@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronRight, CornerDownRight } from "lucide-react"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE } from "react"
 import { colore } from "../colori"
-import { BandierinaPriorita } from "../componenti/aspetto"
+import { BandierinaPriorita, PuntiTag, useNomiTag } from "../componenti/aspetto"
 import { AvatarPersona, GruppoAvatar } from "../componenti/persone"
 import { useAttivita } from "../contesto"
 import { righePrincipali, usePersistito } from "../filtri"
@@ -34,6 +34,7 @@ type Trascina = { id: string; modo: "sposta" | "inizio" | "fine" | "disegna"; x0
 
 export function VistaGantt({ filtrate, onApri }: { filtrate: Task[]; onApri: (t: Task) => void }) {
   const { tasks, perId, categoria, persona, azioni, ritocca, base, config } = useAttivita()
+  const nomiTag = useNomiTag()
   const oggi = oggiIso()
   const [scala, setScala] = usePersistito<Scala>(`${config.app}:gantt:scala`, "giorni")
   const [gruppo, setGruppo] = usePersistito<GruppoGantt>(`${config.app}:gantt:gruppo`, "categoria")
@@ -303,6 +304,7 @@ export function VistaGantt({ filtrate, onApri }: { filtrate: Task[]; onApri: (t:
                 <button type="button" onClick={() => onApri(r.t)} className={cn("min-w-0 flex-1 truncate text-left hover:underline", fatta(r.t) && "text-muted-foreground line-through")}>
                   {r.t.titolo}
                 </button>
+                <PuntiTag ids={r.t.tag_ids} />
                 <BandierinaPriorita priorita={r.t.priorita} className="hidden h-3 w-3 sm:block" />
                 <span className="hidden sm:block">
                   <GruppoAvatar ids={r.t.assegnatari.map((a) => a.user_id)} misura="xs" max={2} />
@@ -363,7 +365,7 @@ export function VistaGantt({ filtrate, onApri }: { filtrate: Task[]; onApri: (t:
                   onPointerCancel={annulla}
                 >
                   {d ? (
-                    <Suggerimento testo={`${t.titolo} · ${d.da === d.a ? dataBreve(d.a) : `${dataBreve(d.da)} → ${dataBreve(d.a)}`}`}>
+                    <Suggerimento testo={`${t.titolo} · ${d.da === d.a ? dataBreve(d.a) : `${dataBreve(d.da)} → ${dataBreve(d.a)}`}${nomiTag(t.tag_ids) ? ` · ${nomiTag(t.tag_ids)}` : ""}`}>
                       <div
                         onPointerDown={(e) => giu(e, t, "sposta")}
                         onPointerMove={muovi}
