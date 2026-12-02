@@ -408,15 +408,18 @@ function Interna({ titolo = "Attività", descrizione, azioni: azioniExtra }: { t
                       ))}
                     </GruppoFiltro>
                   ) : null}
-                  {tagFiltro.length ? (
-                    <GruppoFiltro titolo="Tag" icona={Tag}>
-                      {tagFiltro.map((g) => (
+                  {/* Sempre visibile (in tutte le viste, bacheca compresa): senza tag dice come crearli. */}
+                  <GruppoFiltro titolo="Tag" icona={Tag}>
+                    {tagFiltro.length ? (
+                      tagFiltro.map((g) => (
                         <Pillola key={g.id} attiva={filtroAttivo("tag", g.id)} onClick={() => toggleFiltro("tag", g.id)} punto={colore(g.colore).punto}>
                           {g.nome}
                         </Pillola>
-                      ))}
-                    </GruppoFiltro>
-                  ) : null}
+                      ))
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Nessun tag ancora: aggiungili dal dettaglio di un&apos;attività o da Impostazioni → Tag.</span>
+                    )}
+                  </GruppoFiltro>
                   <GruppoFiltro titolo="Priorità" icona={Flag}>
                     {ORDINE_PRIORITA.map((p) => (
                       <Pillola key={p} attiva={filtroAttivo("priorita", p)} onClick={() => toggleFiltro("priorita", p)} punto={PRIORITA[p].punto}>
