@@ -108,6 +108,10 @@ export function Storico({ t }: { t: Task }) {
           return `l'ha archiviata${d.motivo ? `: ${d.motivo}` : ""}`
         case "attesa":
           return `l'ha messa in attesa: ${d.motivo}${d.ricontrolla ? ` (ricontrollo il ${data(d.ricontrolla)})` : ""}${suSotto}`
+        case "checkin":
+          return `ha fatto check-in: ci sta lavorando${suSotto}`
+        case "checkout":
+          return `ha fatto check-out${suSotto}`
         case "ripresa":
           return `ha tolto l'attesa: si riparte${suSotto}`
         case "ripristinata":

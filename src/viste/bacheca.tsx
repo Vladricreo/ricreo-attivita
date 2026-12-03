@@ -23,13 +23,14 @@ import { useMemo, useRef, useState, type ReactNode } from "react"
 import { colore } from "../colori"
 import { BadgeCategoria, BadgeTag, BandierinaPriorita, BarraProgresso, ICONE_STATO, LogoServizio, Personale, SpuntaCompleta } from "../componenti/aspetto"
 import { SegnaliTask } from "../componenti/attesa"
+import { BadgeCheckin, BottoneCheckin, PulsazioneCheckin } from "../componenti/checkin"
 import { MenuAzioniTask } from "../componenti/azioni-task"
 import { AvatarPersona } from "../componenti/persone"
 import { AggiuntaRapida, CampoPersone, testoScadenza } from "../componenti/riga-task"
 import { useAttivita } from "../contesto"
 import { useUrlFirmati } from "../dati/url-firmati"
 import { righePrincipali } from "../filtri"
-import { fascia, fatta, inAttesaDi, oggiIso, ORDINE_PRIORITA, ordinaPerPosizione, posizioneTra, PRIORITA, ricorrente } from "../regole"
+import { fascia, fatta, inAttesaDi, inCheckin, mioCheckin, oggiIso, ORDINE_PRIORITA, ordinaPerPosizione, posizioneTra, PRIORITA, ricorrente } from "../regole"
 import type { BozzaTask, ModificaTask, Priorita, Task } from "../tipi"
 import { cn } from "../ui/cn"
 
@@ -312,7 +313,7 @@ export function Scheda({
   trascinata?: boolean
   inAttesa?: string | null
 }) {
-  const { azioni, perId } = useAttivita()
+  const { azioni, perId, me } = useAttivita()
   const scad = testoScadenza(t)
   const padre = t.padre_id ? perId.get(t.padre_id) : null
   const fattaOra = fatta(t)
@@ -323,10 +324,12 @@ export function Scheda({
       onClick={() => onApri(t)}
       onKeyDown={(e) => e.key === "Enter" && onApri(t)}
       className={cn(
-        "group overflow-hidden rounded-lg border border-border bg-card text-left shadow-xs transition-shadow hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+        "group relative overflow-hidden rounded-lg border border-border bg-card text-left shadow-xs transition-shadow hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
         trascinata && "rotate-2 shadow-xl",
+        inCheckin(t) && "border-sky-500/60 ring-1 ring-sky-500/40",
       )}
     >
+      <PulsazioneCheckin t={t} />
       {copertina ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={copertina} alt="" className="aspect-[16/9] w-full bg-muted object-cover" loading="lazy" draggable={false} />
@@ -348,6 +351,7 @@ export function Scheda({
         </div>
         <BarraProgresso t={t} conTesto />
         <SegnaliTask t={t} />
+        <BadgeCheckin t={t} />
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {scad ? (
             <span className={cn("inline-flex items-center gap-1", scad.tono)}>
@@ -372,6 +376,9 @@ export function Scheda({
               {t.n_non_letti || t.n_commenti}
             </span>
           ) : null}
+          <span className={cn("flex", !mioCheckin(t, me) && "sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100")}>
+            <BottoneCheckin t={t} />
+          </span>
           <span onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
             <CampoPersone t={t} misura="xs" />
           </span>

@@ -71,8 +71,8 @@ export type Base = {
   tag: Tag[]
 }
 
-/** Le righe di v_task senza tag_ids (migration dei tag non ancora applicata) diventano senza tag. */
-const conTag = <T extends { tag_ids?: string[] | null }>(t: T): T => ({ ...t, tag_ids: t.tag_ids ?? [] })
+/** Le righe di v_task senza tag_ids o checkin (migration non ancora applicata) diventano senza tag e senza check-in. */
+const conTag = <T extends { tag_ids?: string[] | null; checkin?: unknown[] | null }>(t: T): T => ({ ...t, tag_ids: t.tag_ids ?? [], checkin: t.checkin ?? [] })
 
 export function creaApi(sb: SupabaseClient<any, any, any>) {
   const db = () => sb.schema("tasks")
@@ -170,6 +170,11 @@ export function creaApi(sb: SupabaseClient<any, any, any>) {
 
     async segnaMiaParte(id: string, fatta: boolean): Promise<void> {
       ok(await db().rpc("segna_mia_parte", { p_id: id, p_fatta: fatta }))
+    },
+
+    /** Check-in (si) o check-out della persona collegata: una sola attività alla volta. */
+    async checkin(id: string, si: boolean): Promise<void> {
+      ok(await db().rpc("checkin", { p_task: id, p_si: si }), si ? "Check-in non riuscito" : "Check-out non riuscito")
     },
 
     async assegnatari(id: string, nuovi: string[], vecchi: string[]): Promise<void> {

@@ -227,6 +227,10 @@ export function visibileDa(t: Task): string | null {
 
 export const fatta = (t: Pick<Task, "stato_tipo">) => t.stato_tipo === "fatto"
 export const aperta = (t: Task) => !fatta(t) && !t.archiviata_at && !t.eliminata_at
+/** Qualcuno ci sta lavorando adesso (check-in). */
+export const inCheckin = (t: Task) => aperta(t) && !!t.checkin?.length
+/** La persona è in check-in su questa attività. */
+export const mioCheckin = (t: Task, me: string | null | undefined) => !!me && aperta(t) && !!t.checkin?.some((c) => c.user_id === me)
 
 export type Fascia = "scadute" | "oggi" | "settimana" | "prossime" | "senza" | "attesa" | "in_arrivo"
 

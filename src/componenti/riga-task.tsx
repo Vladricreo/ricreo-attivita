@@ -3,13 +3,14 @@
 import { ChevronRight, CornerDownRight, MessageSquare, Paperclip, Plus, Repeat, UserPlus } from "lucide-react"
 import { useState } from "react"
 import { useAttivita } from "../contesto"
-import { descriviRicorrenza, fatta, oggiIso, scadenzaRelativa, giorniTraIso } from "../regole"
+import { descriviRicorrenza, fatta, mioCheckin, oggiIso, scadenzaRelativa, giorniTraIso } from "../regole"
 import type { BozzaTask, Task } from "../tipi"
 import { cn } from "../ui/cn"
 import { Popover } from "../ui/popover"
 import { Suggerimento } from "../ui/suggerimento"
 import { BadgeCategoria, BadgeTag, BandierinaPriorita, BarraProgresso, LogoServizio, Personale, SpuntaCompleta } from "./aspetto"
 import { SegnaliTask } from "./attesa"
+import { BadgeCheckin, BottoneCheckin, PulsazioneCheckin } from "./checkin"
 import { MenuAzioniTask } from "./azioni-task"
 import { GruppoAvatar, ScegliPersone } from "./persone"
 import { SelettoreData, SelettorePriorita } from "./selettori"
@@ -73,7 +74,7 @@ export function RigaTask({
   inAttesa?: string | null
   breadcrumb?: string | null
 }) {
-  const { azioni } = useAttivita()
+  const { azioni, me } = useAttivita()
   const [aperta, setAperta] = useState(false)
   const scad = testoScadenza(t)
   const ric = descriviRicorrenza(t.ricorrenza_unita, t.ricorrenza_intervallo, t.giorni_lavorativi)
@@ -90,11 +91,12 @@ export function RigaTask({
           if (e.key === "Enter") onApri(t)
         }}
         className={cn(
-          "group flex min-h-11 cursor-pointer items-center gap-2 border-b border-border/60 px-2 py-1.5 text-sm transition-colors hover:bg-accent/40 focus-visible:bg-accent/50 focus-visible:outline-hidden sm:px-3",
+          "group relative flex min-h-11 cursor-pointer items-center gap-2 border-b border-border/60 px-2 py-1.5 text-sm transition-colors hover:bg-accent/40 focus-visible:bg-accent/50 focus-visible:outline-hidden sm:px-3",
           livello > 0 && "bg-muted/20",
         )}
         style={livello ? { paddingLeft: `${livello * 1.75 + 0.5}rem` } : undefined}
       >
+        <PulsazioneCheckin t={t} barra />
         <span className="flex w-4 shrink-0 justify-center">
           {haSotto ? (
             <button
@@ -126,10 +128,12 @@ export function RigaTask({
             ) : null}
             {inAttesa ? <span className="hidden shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground sm:inline">in attesa</span> : null}
             <SegnaliTask t={t} className="hidden sm:inline-flex" />
+            <BadgeCheckin t={t} className="hidden sm:inline-flex" />
           </div>
           {/* Su mobile i dettagli vanno sotto il titolo */}
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
             <SegnaliTask t={t} breve />
+            <BadgeCheckin t={t} breve />
             {conCategoria ? <BadgeCategoria id={t.categoria_id} sottocategoria={t.sottocategoria_id} piccolo /> : null}
             <BadgeTag ids={t.tag_ids} max={2} piccolo />
             {scad ? <span className={cn("text-xs", scad.tono)}>{scad.testo}</span> : null}
@@ -182,6 +186,10 @@ export function RigaTask({
         </span>
         <span onClick={(e) => e.stopPropagation()} className="flex shrink-0">
           <CampoPersone t={t} />
+        </span>
+        {/* Check-in: sempre visibile se ci sto lavorando, altrimenti al passaggio del mouse (su telefono è nel menu) */}
+        <span className={cn("hidden shrink-0 sm:flex", !mioCheckin(t, me) && "sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100")}>
+          <BottoneCheckin t={t} />
         </span>
         <span className="shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
           <MenuAzioniTask t={t} onApri={() => onApri(t)} />

@@ -44,6 +44,11 @@ preventivatore): una task assegnata da Inventory a una persona la vede anche in 
 - **In attesa**: quando non dipende da chi la deve fare, un'attività aspetta qualcosa o qualcuno (motivo) con il
   giorno in cui ricontrollarla; esce dalle cose da fare fino a quel giorno. Il promemoria lo manda
   `tasks.avvisa_ricontrolli()`, chiamata da un job con la secret key (oggi il giro del Planner).
+- **Check-in**: "ci sto lavorando adesso" (▶ sulla riga o sulla scheda, menu "…", dettaglio). Una persona è in
+  check-in su un'attività alla volta (farlo su un'altra sposta quello di prima), più persone possono esserlo sulla
+  stessa. L'attività pulsa e mostra chi ci lavora e da quanto; se era da iniziare passa a "in corso", se era in attesa
+  riparte. Finisce da solo quando la si completa (o si fa la propria parte), la si mette in attesa, la si chiude o la
+  si elimina (`tasks.checkin`, si scrive solo con la funzione `tasks.checkin(p_task, p_si)`).
 - **Chiudi senza farla**: archiviare dice perché (non serve più / è cambiata la situazione), cosa è successo e,
   se c'è, quale attività la sostituisce. Le attività aperte che nessuno tocca da 14 giorni risultano **ferme**.
 - **Cestino**: eliminare sposta nel cestino; dopo un anno un job cancella righe e file.

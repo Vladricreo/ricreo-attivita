@@ -26,6 +26,8 @@ export type Azioni = {
   completa: (t: Task) => Promise<boolean>
   riapri: (t: Task) => Promise<void>
   segnaMiaParte: (t: Task, fatta: boolean) => Promise<boolean>
+  /** Check-in (si) = "ci sto lavorando adesso"; uno alla volta, finisce da solo quando la completi. */
+  checkin: (t: Task, si: boolean) => Promise<boolean>
   assegna: (t: Task, persone: string[]) => Promise<void>
   /** Imposta i tag dell'attività (lista completa, nell'ordine scelto). */
   impostaTag: (t: Task, tag: string[]) => Promise<void>
@@ -173,7 +175,7 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
     const sb = config.supabase
     const canale = sb.channel(`attivita:${me}:${Math.random().toString(36).slice(2, 8)}`)
     if (servonoTasks) {
-      for (const tabella of ["task", "assegnatari", "checklist", "commenti", "allegati", "task_tag"])
+      for (const tabella of ["task", "assegnatari", "checklist", "commenti", "allegati", "task_tag", "checkin"])
         canale.on("postgres_changes" as any, { event: "*", schema: "tasks", table: tabella }, () => presto("tasks"))
       // Un tag nuovo o cambiato da un collega: si ricaricano le anagrafiche (badge e selettore).
       canale.on("postgres_changes" as any, { event: "*", schema: "tasks", table: "tag" }, () => void caricaBase())
@@ -313,7 +315,8 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
           setDaCompletare(t)
           return false
         }
-        ritocca(t.id, { stato_id: fatto() })
+        // Completata: il check-in finisce (lo toglie anche il database).
+        ritocca(t.id, { stato_id: fatto(), checkin: [] })
         try {
           const r = await api.completa(t.id)
           avviso.ok(r.chiusa ? `Completata: ${t.titolo}` : `Fatta. Prossima scadenza ${r.prossima_scadenza?.split("-").reverse().join("/")}`, {
@@ -334,6 +337,32 @@ export function AttivitaProvider({ config, children }: { config: ConfigAttivita;
       async segnaMiaParte(t, fatta) {
         const riuscito = await prova(() => api.segnaMiaParte(t.id, fatta))
         if (riuscito) avviso.ok(fatta ? "Hai segnato la tua parte come fatta" : "Tua parte riaperta")
+        return riuscito
+      },
+      async checkin(t, si) {
+        if (!me) return false
+        // Subito a video: il mio check-in si sposta qui (o sparisce) e, se era da iniziare, è in corso.
+        const adesso = new Date().toISOString()
+        const inCorso = statoDiTipo(base?.stati ?? [], "attivo")
+        setTasks((ts) =>
+          ts
+            ? ts.map((x) => {
+                const senzaMe = x.checkin.filter((c) => c.user_id !== me)
+                if (x.id !== t.id) return senzaMe.length === x.checkin.length ? x : { ...x, checkin: senzaMe }
+                if (!si) return { ...x, checkin: senzaMe }
+                const passa = x.stato_tipo === "aperto" && inCorso
+                return {
+                  ...x,
+                  checkin: [...senzaMe, { user_id: me, dal: adesso }],
+                  attesa_motivo: null,
+                  ricontrolla_il: null,
+                  ...(passa ? { stato_id: inCorso.id, stato_tipo: inCorso.tipo } : {}),
+                }
+              })
+            : ts,
+        )
+        const riuscito = await prova(() => api.checkin(t.id, si))
+        if (riuscito) avviso.ok(si ? `Check-in: ${t.titolo}` : `Check-out: ${t.titolo}`)
         return riuscito
       },
       async assegna(t, persone) {

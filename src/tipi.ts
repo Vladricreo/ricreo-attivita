@@ -64,6 +64,12 @@ export type Assenza = {
   creato_at: string
 }
 
+/** Check-in: la persona sta facendo l'attività adesso (tasks.checkin). */
+export type Checkin = {
+  user_id: string
+  dal: string
+}
+
 export type Task = {
   id: string
   radice_id: string
@@ -146,6 +152,8 @@ export type Task = {
   senza_arretrati: boolean
   /** Tag dell'attività (id di tasks.tag), nell'ordine dei tag. */
   tag_ids: string[]
+  /** Chi ci sta lavorando adesso (check-in) e da quando: una persona può essere in check-in su una sola attività. */
+  checkin: Checkin[]
 }
 
 /** Campi modificabili direttamente (update sulla tabella). */

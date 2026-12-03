@@ -12,6 +12,7 @@ import {
   Flag,
   Hourglass,
   Link2,
+  Pause,
   Play,
   RotateCcw,
   Trash2,
@@ -20,7 +21,7 @@ import { useState } from "react"
 import { colore } from "../colori"
 import { useAttivita } from "../contesto"
 import { messaggioErrore } from "../dati/api"
-import { aggiungiGiorniIso, aperta, checklistBloccata, giornoSettimana, oggiIso, ORDINE_PRIORITA, PRIORITA } from "../regole"
+import { aggiungiGiorniIso, aperta, checklistBloccata, giornoSettimana, mioCheckin, oggiIso, ORDINE_PRIORITA, PRIORITA } from "../regole"
 import type { BozzaTask, Task } from "../tipi"
 import { avviso } from "../ui/avvisi"
 import { Bottone } from "../ui/bottone"
@@ -158,6 +159,17 @@ export function MenuAzioniTask({ t, onApri, className }: { t: Task; onApri?: () 
         <MenuVoce onSeleziona={() => sposta(aggiungiGiorniIso(t.scadenza ?? oggi, 7))}>Una settimana dopo</MenuVoce>
         {t.scadenza && !t.ricorrenza_unita ? <MenuVoce onSeleziona={() => sposta(null)}>Senza scadenza</MenuVoce> : null}
       </SottoMenu>
+      {aperta(t) && me ? (
+        mioCheckin(t, me) ? (
+          <MenuVoce onSeleziona={() => void azioni.checkin(t, false)}>
+            <Pause /> Check-out (smetti di lavorarci)
+          </MenuVoce>
+        ) : (
+          <MenuVoce onSeleziona={() => void azioni.checkin(t, true)}>
+            <Play className="text-sky-600" /> Check-in (ci lavoro adesso)
+          </MenuVoce>
+        )
+      ) : null}
       {aperta(t) ? (
         t.attesa_motivo ? (
           <>

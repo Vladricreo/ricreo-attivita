@@ -28,6 +28,7 @@ import { colore } from "../colori"
 import { BadgeCategoria, BadgeTag, ICONE_CATEGORIA, ICONE_STATO, LogoServizio } from "../componenti/aspetto"
 import { DialogoAttesa, DialogoChiusura, RiquadroAttesa } from "../componenti/attesa"
 import { MenuAzioniTask } from "../componenti/azioni-task"
+import { BadgeCheckin, BottoneCheckin } from "../componenti/checkin"
 import { GruppoAvatar, NomiPersone, ScegliPersone } from "../componenti/persone"
 import { AvvisoAssenze } from "../componenti/assenze"
 import { DialogoSollecito, useSollecitabili } from "../componenti/solleciti"
@@ -223,6 +224,7 @@ function Contenuto({
   const bloccata = checklistBloccata(t, me, io)
   const completa = (
     <div className="flex flex-wrap items-center gap-2">
+      <BottoneCheckin t={t} variante="pieno" />
       {mioTurno && !fattaOra ? (
         <Bottone variante={mioTurno.fatto_at ? "secondario" : "primario"} misura="sm" onClick={() => void azioni.segnaMiaParte(t, !mioTurno.fatto_at)}>
           {mioTurno.fatto_at ? "Riapri la mia parte" : "Ho fatto la mia parte"}
@@ -284,6 +286,7 @@ function Contenuto({
           aria-label="Titolo"
         />
         {completa}
+        <BadgeCheckin t={t} className="text-xs" />
         <RiquadroAttesa t={t} onApri={onApri} />
         {attesa && !fattaOra ? (
           <button
