@@ -19,6 +19,7 @@ import {
   Repeat,
   Search,
   Unlock,
+  UserPlus,
   Users,
   X,
   Tag as IconaTag,
@@ -155,6 +156,8 @@ function Contenuto({
   const padre = t.padre_id ? perId.get(t.padre_id) : null
   const attesa = inAttesaDi(t, perId, tasks ?? [])
   const ass = t.assegnatari.map((a) => a.user_id)
+  // Chi ha assegnato le persone (senza ripetizioni); le assegnazioni vecchie senza autore valgono come di chi l'ha creata.
+  const assegnanti = [...new Set(t.assegnatari.map((a) => a.assegnato_da ?? t.creato_da).filter((x): x is string => !!x))]
   const io = persona(me)
   const seguo = !!me && t.osservatori.includes(me)
   const sollecitabili = useSollecitabili(t)
@@ -337,6 +340,14 @@ function Contenuto({
             ) : null}
           </Popover>
         </Riga>
+        {assegnanti.length ? (
+          <Riga etichetta="Assegnata da" icona={<UserPlus />}>
+            <span className="flex min-h-8 items-center gap-1.5 px-2 text-sm">
+              <GruppoAvatar ids={assegnanti} max={4} />
+              <NomiPersone ids={assegnanti} />
+            </span>
+          </Riga>
+        ) : null}
         <Riga etichetta="Date" icona={<CalendarDays />}>
           <div className="flex items-center gap-1">
             <SelettoreData

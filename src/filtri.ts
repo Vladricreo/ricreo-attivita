@@ -36,7 +36,7 @@ export function usePersistito<T>(chiave: string, iniziale: T, valida?: (v: unkno
 }
 
 /**
- * Persona: "mie" (assegnate a me, o create da me senza nessuno), "seguo" (osservatore), "da_me" (create da me per altri),
+ * Persona: "mie" (assegnate a me, o create da me senza nessuno), "seguo" (osservatore), "da_me" (altre persone assegnate da me),
  * "tutte" (tutto quello che posso vedere), "nessuno" (senza assegnatario) o l'id di una persona.
  */
 export type Filtri = {
@@ -81,7 +81,8 @@ export function corrispondePersona(t: Task, persona: string, me: string | null):
     case "seguo":
       return !!me && (t.osservatori.includes(me) || ass.includes(me))
     case "da_me":
-      return t.creato_da === me && ass.some((a) => a !== me)
+      // Conta chi ha assegnato ogni persona; le assegnazioni vecchie senza autore valgono come di chi l'ha creata.
+      return !!me && t.assegnatari.some((a) => a.user_id !== me && (a.assegnato_da ?? t.creato_da) === me)
     case "nessuno":
       return ass.length === 0
     default:
