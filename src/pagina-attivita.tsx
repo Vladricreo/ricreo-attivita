@@ -157,7 +157,7 @@ function Interna({ titolo = "Attività", descrizione, azioni: azioniExtra }: { t
   }, [])
 
   const oggi = oggiIso()
-  const filtrate = useMemo(() => filtra(tasks ?? [], filtri, me, { conCompletate: vista === "bacheca" || vista === "calendario" || vista === "gantt" }), [tasks, filtri, me, vista])
+  const filtrate = useMemo(() => filtra(tasks ?? [], filtri, me, { conCompletate: vista === "bacheca" || vista === "calendario" }), [tasks, filtri, me, vista])
 
   const conteggi = useMemo(() => {
     const mie = filtra(tasks ?? [], { ...FILTRI_VUOTI, persona: filtri.persona }, me).filter((t) => !fatta(t))
@@ -575,7 +575,7 @@ function Interna({ titolo = "Attività", descrizione, azioni: azioniExtra }: { t
       ) : vista === "calendario" ? (
         <VistaCalendario filtrate={filtrate} onApri={apriTask} />
       ) : vista === "gantt" ? (
-        <VistaGantt filtrate={filtrate} onApri={apriTask} />
+        <VistaGantt filtrate={filtrate} onApri={apriTask} mostraFatte={filtri.completate} />
       ) : vista === "dashboard" ? (
         <VistaDashboard filtri={filtri} onApri={apriTask} />
       ) : vista === "inbox" ? (

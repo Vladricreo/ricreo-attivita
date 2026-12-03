@@ -32,7 +32,8 @@ type Riga = { tipo: "gruppo"; chiave: string; titolo: React.ReactNode; n: number
 
 type Trascina = { id: string; modo: "sposta" | "inizio" | "fine" | "disegna"; x0: number; da: string; a: string; mosso: boolean; giorno0?: string }
 
-export function VistaGantt({ filtrate, onApri }: { filtrate: Task[]; onApri: (t: Task) => void }) {
+/** Vista Gantt: barre da trascinare per categoria/persona. Le completate (anche sottotask) solo con "Mostra le completate". */
+export function VistaGantt({ filtrate, onApri, mostraFatte }: { filtrate: Task[]; onApri: (t: Task) => void; mostraFatte: boolean }) {
   const { tasks, perId, categoria, persona, azioni, ritocca, base, config } = useAttivita()
   const nomiTag = useNomiTag()
   const oggi = oggiIso()
@@ -45,21 +46,29 @@ export function VistaGantt({ filtrate, onApri }: { filtrate: Task[]; onApri: (t:
   const w = LARGHEZZA[scala]
   const tutte = tasks ?? []
 
+  /**
+   * Date della barra. Senza data di inizio ma con una stima di più giorni (8 h = 1 giorno) la barra
+   * parte tanti giorni lavorativi prima della scadenza: `implicita` dice che l'inizio è calcolato, non salvato.
+   */
   const date = (t: Task) => {
     const p = anteprima[t.id]
     const a = p ? p.a : t.scadenza
     const d = p ? p.da : t.data_inizio
     if (!a && !d) return null
     const fine = a ?? d!
-    return { da: d && d <= fine ? d : fine, a: fine }
+    if (!d) {
+      const giorniStima = Math.ceil((t.stima_minuti ?? 0) / MINUTI_GIORNO)
+      return giorniStima > 1 ? { da: indietroLavorativi(fine, giorniStima), a: fine, implicita: true } : { da: fine, a: fine, implicita: false }
+    }
+    return { da: d <= fine ? d : fine, a: fine, implicita: false }
   }
 
   const sottotaskDi = useMemo(() => {
     const m = new Map<string, Task[]>()
-    for (const t of tutte) if (t.padre_id && !t.eliminata_at) m.set(t.padre_id, [...(m.get(t.padre_id) ?? []), t])
+    for (const t of tutte) if (t.padre_id && !t.eliminata_at && (mostraFatte || !fatta(t))) m.set(t.padre_id, [...(m.get(t.padre_id) ?? []), t])
     for (const l of m.values()) l.sort(ordinaPerPosizione)
     return m
-  }, [tutte])
+  }, [tutte, mostraFatte])
 
   const principali = useMemo(() => righePrincipali(filtrate).sort((a, b) => (a.data_inizio ?? a.scadenza ?? "9999").localeCompare(b.data_inizio ?? b.scadenza ?? "9999") || ordinaPerScadenza(a, b)), [filtrate])
 
@@ -145,7 +154,13 @@ export function VistaGantt({ filtrate, onApri }: { filtrate: Task[]; onApri: (t:
     const d = date(t)
     const riga = (e.currentTarget.closest("[data-riga]") as HTMLElement) ?? e.currentTarget
     const g0 = giornoDa(e.clientX, riga)
-    trascina.current = { id: t.id, modo, x0: e.clientX, da: d?.da ?? g0, a: d?.a ?? g0, mosso: false, giorno0: g0 }
+    // Inizio calcolato dalla stima: spostare o allungare a destra cambia solo la scadenza,
+    // tirare il bordo sinistro invece fissa una data di inizio vera.
+    if (d?.implicita && modo !== "inizio") {
+      trascina.current = { id: t.id, modo: "sposta", x0: e.clientX, da: d.a, a: d.a, mosso: false, giorno0: g0 }
+    } else {
+      trascina.current = { id: t.id, modo, x0: e.clientX, da: d?.da ?? g0, a: d?.a ?? g0, mosso: false, giorno0: g0 }
+    }
     if (!tocco) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   }
   const muovi = (e: PE<HTMLElement>) => {
@@ -339,14 +354,14 @@ export function VistaGantt({ filtrate, onApri }: { filtrate: Task[]; onApri: (t:
               )}
             </div>
           </div>
-          {/* Sfondo: weekend e oggi */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 top-12">
-            {scala !== "mesi"
-              ? intestazione.celle.map((c) => (c.weekend ? <div key={c.i} className="absolute inset-y-0 bg-muted/40" style={{ left: c.i * w, width: w }} /> : null))
-              : intestazione.mesi.map((m) => <div key={m.etichetta} className="absolute inset-y-0 border-l border-border/60" style={{ left: m.da * w }} />)}
-            <div className="absolute inset-y-0 w-0.5 bg-primary/70" style={{ left: x(oggi) + w / 2 }} />
-          </div>
           <div className="relative">
+            {/* Sfondo: weekend e oggi. Sta dentro le righe così è alto quanto loro (non quanto la parte visibile) */}
+            <div className="pointer-events-none absolute inset-0">
+              {scala !== "mesi"
+                ? intestazione.celle.map((c) => (c.weekend ? <div key={c.i} className="absolute inset-y-0 bg-muted/40" style={{ left: c.i * w, width: w }} /> : null))
+                : intestazione.mesi.map((m) => <div key={m.etichetta} className="absolute inset-y-0 border-l border-border/60" style={{ left: m.da * w }} />)}
+              <div className="absolute inset-y-0 w-0.5 bg-primary/70" style={{ left: x(oggi) + w / 2 }} />
+            </div>
             {righe.map((r) => {
               if (r.tipo === "gruppo") return <div key={r.chiave} className="border-b border-border bg-muted/20" style={{ height: ALTEZZA }} />
               const t = r.t
@@ -365,7 +380,7 @@ export function VistaGantt({ filtrate, onApri }: { filtrate: Task[]; onApri: (t:
                   onPointerCancel={annulla}
                 >
                   {d ? (
-                    <Suggerimento testo={`${t.titolo} · ${d.da === d.a ? dataBreve(d.a) : `${dataBreve(d.da)} → ${dataBreve(d.a)}`}${nomiTag(t.tag_ids) ? ` · ${nomiTag(t.tag_ids)}` : ""}`}>
+                    <Suggerimento testo={`${t.titolo} · ${d.implicita ? `${dataBreve(d.da)} → ${dataBreve(d.a)} (inizio dalla stima)` : d.da === d.a ? dataBreve(d.a) : `${dataBreve(d.da)} → ${dataBreve(d.a)}`}${nomiTag(t.tag_ids) ? ` · ${nomiTag(t.tag_ids)}` : ""}`}>
                       <div
                         onPointerDown={(e) => giu(e, t, "sposta")}
                         onPointerMove={muovi}
@@ -380,6 +395,8 @@ export function VistaGantt({ filtrate, onApri }: { filtrate: Task[]; onApri: (t:
                         style={{ left: x(d.da) + 1, width: Math.max(w - 2, (giorniTraIso(d.da, d.a) + 1) * w - 2), height: r.livello ? 16 : ALTEZZA - 12 }}
                       >
                         {p != null ? <div className="absolute inset-y-0 left-0 bg-black/15" style={{ width: `${p * 100}%` }} /> : null}
+                        {/* Inizio calcolato dalla stima: la barra parte sfumata */}
+                        {d.implicita ? <div className="absolute inset-y-0 left-0 w-3/4 max-w-40 bg-linear-to-r from-card/70 to-transparent" /> : null}
                         <span onPointerDown={(e) => giu(e, t, "inizio")} className="absolute inset-y-0 left-0 w-2 cursor-ew-resize" />
                         <span className="relative truncate px-2">{scala !== "mesi" ? t.titolo : ""}</span>
                         <span onPointerDown={(e) => giu(e, t, "fine")} className="absolute inset-y-0 right-0 w-2 cursor-ew-resize" />
@@ -408,6 +425,20 @@ export function VistaGantt({ filtrate, onApri }: { filtrate: Task[]; onApri: (t:
       </div>
     </div>
   )
+}
+
+/** Una giornata di lavoro, come la mostra `durata()` (480 min = 1 gg). */
+const MINUTI_GIORNO = 480
+
+/** Primo giorno di un lavoro di `n` giorni lavorativi (lun-ven) che finisce il giorno `fine`. */
+function indietroLavorativi(fine: string, n: number) {
+  let d = fine
+  let contati = giornoSettimana(d) < 5 ? 1 : 0
+  while (contati < n) {
+    d = aggiungiGiorniIso(d, -1)
+    if (giornoSettimana(d) < 5) contati++
+  }
+  return d
 }
 
 function toggle(s: Set<string>, k: string) {
