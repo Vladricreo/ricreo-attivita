@@ -89,6 +89,10 @@ memoria con un Supabase finto: permessi, notifiche, sequenze, ricorrenze, cestin
    }
    ```
    (con `src/` nell'app: `"./modules/attivita/src/index.ts"` resta relativo alla cartella del tsconfig).
+   Nell'`exclude` aggiungi `"modules/attivita/test"` (i test del modulo usano `bun:test`, che l'app non ha tra i tipi):
+   ```json
+   "exclude": ["node_modules", "modules/attivita/test"]
+   ```
 3. Dipendenze: quelle in `package.json → dipendenzeApp` le deve avere **l'app**. Non fare `bun install`
    nella cartella del modulo (porterebbe un secondo React).
 4. Tailwind (v4): nel CSS globale `@source "../../modules/attivita/src";` (percorso relativo al file CSS).

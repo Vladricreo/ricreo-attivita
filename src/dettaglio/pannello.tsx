@@ -475,7 +475,7 @@ function Contenuto({
       {!t.completata_at ? <AvvisoAssenze persone={ass} giorno={t.scadenza} ricorrente={!!t.ricorrenza_unita} /> : null}
       {!t.completata_at && !t.personale ? (
         <AvvisoCarico
-          persone={ass}
+          persone={t.assegnatari.filter((a) => !a.fatto_at).map((a) => a.user_id)}
           giorno={t.scadenza}
           escludi={t.id}
           minimo={t.data_inizio}

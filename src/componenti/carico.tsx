@@ -2,10 +2,10 @@
 
 import { Gauge } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { caricoDi, conQuesta, giorniLavorativiIntorno, giornoPiuLeggero, livelloCarico, nomeGiorno, nomeGiornoBreve, type LivelloCarico, type MappaCarico } from "../carico"
+import { SOGLIE_CARICO, caricoDi, conQuesta, giorniLavorativiIntorno, giornoPiuLeggero, livelloCarico, nomeGiorno, nomeGiornoBreve, type LivelloCarico, type MappaCarico } from "../carico"
 import { COLORI_CARICO } from "../colori"
 import { useAttivita } from "../contesto"
-import { GIORNI_BREVI, assenzaDi, giornoSettimana, oggiIso, plurale, primoNome } from "../regole"
+import { GIORNI_BREVI, assenzaDi, durata, giornoSettimana, oggiIso, plurale, primoNome } from "../regole"
 import { Bottone } from "../ui/bottone"
 import { cn } from "../ui/cn"
 import { Suggerimento } from "../ui/suggerimento"
@@ -92,7 +92,7 @@ export function AvvisoCarico({
             return (
               <div key={id} className="space-y-1">
                 <div>
-                  <FraseCarico id={id} n={n} giorno={giorno} livello={livello} />
+                  <FraseCarico id={id} n={n} giorno={giorno} livello={livello} minuti={conQuesta(caricoDi(m, id, giorno), questa).minuti} />
                   {scadute > 0 ? ` · ${plurale(scadute, "scaduta", "scadute")}` : ""}
                 </div>
                 <Striscia m={m} id={id} giorni={giorni} giorno={giorno} questa={questa} />
@@ -116,12 +116,16 @@ export function AvvisoCarico({
   )
 }
 
-/** "Hai già 4 attività giovedì 10: con questa sarebbe piena" / "Anna ha già…": la frase dell'avviso, riusata dal tooltip del segno compatto. */
-function FraseCarico({ id, n, giorno, livello }: { id: string; n: number; giorno: string; livello: LivelloCarico }) {
+/**
+ * "Hai già 4 attività giovedì 10: con questa sarebbe piena" / "Anna ha già…": la frase dell'avviso, riusata dal tooltip del segno compatto.
+ * `minuti` sono i minuti stimati del giorno con questa attività: se arrivano alla soglia "impegnata" si aggiungono le ore ("· 6 h stimate").
+ */
+function FraseCarico({ id, n, giorno, livello, minuti = 0 }: { id: string; n: number; giorno: string; livello: LivelloCarico; minuti?: number }) {
   const { persona, me } = useAttivita()
   return (
     <>
       {id === me ? "Hai" : <><span className="font-medium">{primoNome(persona(id)?.nome)}</span> ha</>} già {n} attività {nomeGiorno(giorno)}: con questa sarebbe {livello}
+      {minuti >= SOGLIE_CARICO.impegnata.minuti ? ` · ${durata(minuti)} stimate` : ""}
     </>
   )
 }
@@ -129,7 +133,7 @@ function FraseCarico({ id, n, giorno, livello }: { id: string; n: number; giorno
 /**
  * Segno compatto per i posti stretti (righe, chip): compare solo se almeno una delle persone, con questa attività,
  * sarebbe "piena" il giorno indicato. Testo "Anna: gio 10 piena" (più persone: "Anna e altri 2: …"), spiegazione nel tooltip.
- * Niente se manca il carico (mappa null), se il giorno manca o è passato.
+ * Niente se manca il carico (mappa null) o le assenze, se il giorno manca o è passato; gli assenti quel giorno non contano.
  */
 export function SegnoCarico({
   mappa,
@@ -143,8 +147,11 @@ export function SegnoCarico({
   questa?: { minuti: number | null; routine: boolean }
 }) {
   const { persona, me } = useAttivita()
-  if (!mappa || !giorno || giorno < oggiIso()) return null
-  const piene = persone.filter((id) => livelloCarico(conQuesta(caricoDi(mappa, id, giorno), questa)) === "piena")
+  const assenze = useAssenze()
+  // Niente finché mancano carico o assenze, e niente per scadenze già passate.
+  if (!mappa || !assenze || !giorno || giorno < oggiIso()) return null
+  // Chi è assente quel giorno non conta tra le persone "piene" (come in AvvisoCarico).
+  const piene = persone.filter((id) => !assenzaDi(assenze, id, giorno) && livelloCarico(conQuesta(caricoDi(mappa, id, giorno), questa)) === "piena")
   if (!piene.length) return null
   const nome = piene[0] === me ? "Tu" : primoNome(persona(piene[0])?.nome)
   const testo = piene.length === 1 ? nome : `${nome} e altri ${piene.length - 1}`
@@ -154,7 +161,7 @@ export function SegnoCarico({
         <div className="space-y-1">
           {piene.map((id) => (
             <div key={id}>
-              <FraseCarico id={id} n={caricoDi(mappa, id, giorno).in_scadenza} giorno={giorno} livello="piena" />
+              <FraseCarico id={id} n={caricoDi(mappa, id, giorno).in_scadenza} giorno={giorno} livello="piena" minuti={conQuesta(caricoDi(mappa, id, giorno), questa).minuti} />
             </div>
           ))}
         </div>
