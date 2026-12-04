@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { caricoDi, conQuesta, giorniLavorativiIntorno, giornoPiuLeggero, livelloCarico, mappaDaRighe } from "../src/carico"
+import { caricoDi, conQuesta, giorniLavorativiIntorno, giornoPiuLeggero, livelloCarico, mappaDaRighe, nomeGiornoBreve } from "../src/carico"
 
 describe("carico di lavoro", () => {
   test("livelli e soglie", () => {
@@ -36,5 +36,10 @@ describe("carico di lavoro", () => {
     expect(giornoPiuLeggero(m, ["u"], "2030-01-09", [], questa, "2030-01-01")).toBe("2030-01-08") // a pari distanza vince prima
     expect(giornoPiuLeggero(m, ["u"], "2030-01-09", [], questa, "2030-01-09")).toBe("2030-01-10") // niente passato
     expect(giornoPiuLeggero(m, ["u"], "2030-01-09", [], questa, "2030-01-01", "2030-01-09")).toBe("2030-01-10") // mai prima dell'inizio
+  })
+
+  test("nome breve del giorno", () => {
+    expect(nomeGiornoBreve("2026-12-10")).toBe("gio 10")
+    expect(nomeGiornoBreve("2026-12-07")).toBe("lun 7")
   })
 })

@@ -2,10 +2,12 @@
 
 import { Check, Search, UserCog, Users, X } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
-import { colore, colorePersona } from "../colori"
+import { caricoDi, livelloCarico } from "../carico"
+import { COLORI_CARICO, colore, colorePersona } from "../colori"
 import { useAttivita } from "../contesto"
 import { assenzaDi, eAdmin, eManager, iniziali, normalizza, oggiIso, primoNome, testoAssenza } from "../regole"
 import { useAssenze } from "./assenze"
+import { useCarico } from "./carico"
 import type { Persona } from "../tipi"
 import { cn } from "../ui/cn"
 import { Suggerimento } from "../ui/suggerimento"
@@ -106,6 +108,7 @@ export function ScegliPersone({
   soloIds,
   titolo,
   onFine,
+  giorno,
 }: {
   scelti: string[]
   onCambia: (ids: string[]) => void
@@ -114,6 +117,8 @@ export function ScegliPersone({
   soloIds?: string[]
   titolo?: string
   onFine?: () => void
+  /** Scadenza dell'attività: se c'è, accanto a ogni nome compare quante attività ha già quel giorno ("via" se è assente). */
+  giorno?: string | null
 }) {
   const { base, me, config, persona } = useAttivita()
   const assenze = useAssenze()
@@ -133,6 +138,11 @@ export function ScegliPersone({
         a.nome.localeCompare(b.nome),
     )
   }, [base?.persone, q, soloIds, me, config.app])
+
+  // Carico di tutte le persone attive (non di quelle filtrate dalla ricerca: niente richieste mentre si digita).
+  // Nelle attività personali (soloIds) non serve.
+  const idCarico = useMemo(() => (giorno && !soloIds ? (base?.persone ?? []).filter((p) => p.attivo).map((p) => p.auth_id) : []), [giorno, soloIds, base?.persone])
+  const carico = useCarico(idCarico, giorno && !soloIds ? giorno : null, giorno && !soloIds ? giorno : null)
 
   const cambia = (id: string) => {
     if (!multiplo) {
@@ -183,6 +193,9 @@ export function ScegliPersone({
             const altri = resp.filter((x) => x !== me)
             // Chi oggi non c'è (ferie, permesso…): si vede prima di assegnargli qualcosa.
             const via = assenzaDi(assenze, p.auth_id, oggi)
+            // Numeri del giorno di scadenza: niente mentre carica o se la funzione non c'è ancora.
+            const viaGiorno = giorno && carico ? assenzaDi(assenze, p.auth_id, giorno) : undefined
+            const livello = giorno && carico ? livelloCarico(caricoDi(carico, p.auth_id, giorno)) : null
             const sotto = [
               via ? testoAssenza(via, oggi).replace(/^a/, "A") : null,
               !p.app.includes(config.app) ? "Non usa questa app" : null,
@@ -209,6 +222,16 @@ export function ScegliPersone({
                     </span>
                   ) : null}
                 </span>
+                {giorno && carico ? (
+                  viaGiorno ? (
+                    <span className="shrink-0 text-[11px] text-muted-foreground">via</span>
+                  ) : livello ? (
+                    <span className={cn("shrink-0 text-xs font-semibold", COLORI_CARICO[livello].numero)}>
+                      {caricoDi(carico, p.auth_id, giorno).in_scadenza}
+                      {livello === "piena" ? <span className="ml-1 text-[11px] font-medium">piena</span> : null}
+                    </span>
+                  ) : null
+                ) : null}
                 {ruolo ? <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{ruolo}</span> : null}
                 <Check className={cn("h-4 w-4 shrink-0 text-primary", si ? "opacity-100" : "opacity-0")} />
               </button>

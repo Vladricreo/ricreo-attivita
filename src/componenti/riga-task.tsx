@@ -51,6 +51,7 @@ export function CampoPersone({ t, misura = "sm", max = 3 }: { t: Task; misura?: 
         titolo={t.personale ? "Attività personale: solo tu" : "Chi la fa"}
         scelti={ids}
         soloIds={t.personale && me ? [me] : undefined}
+        giorno={t.scadenza}
         onCambia={(nuovi) => void azioni.assegna(t, nuovi)}
       />
     </Popover>

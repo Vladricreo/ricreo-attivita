@@ -332,7 +332,7 @@ function Contenuto({
               </Chip>
             }
           >
-            <ScegliPersone titolo={t.personale ? "Attività personale: solo tu" : "Chi la fa"} scelti={ass} soloIds={t.personale && me ? [me] : undefined} onCambia={(n) => void azioni.assegna(t, n)} />
+            <ScegliPersone titolo={t.personale ? "Attività personale: solo tu" : "Chi la fa"} scelti={ass} soloIds={t.personale && me ? [me] : undefined} giorno={t.scadenza} onCambia={(n) => void azioni.assegna(t, n)} />
             {ass.length > 1 ? (
               <label className="mt-2 flex items-center justify-between gap-2 border-t border-border px-1 pt-2 text-xs">
                 <span>Fatta quando tutti hanno fatto la loro parte</span>

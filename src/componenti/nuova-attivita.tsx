@@ -198,6 +198,7 @@ export function NuovaAttivita({
               titolo={d.personale ? "Attività personale: solo tu" : "Chi la fa"}
               scelti={d.assegnatari ?? []}
               soloIds={d.personale && me ? [me] : undefined}
+              giorno={d.scadenza}
               onCambia={(a) => {
                 sceltiAMano.current = true
                 cambia({ assegnatari: a })
@@ -296,6 +297,7 @@ export function NuovaAttivita({
                     titolo="Chi fa questo passo"
                     scelti={s.assegnatari ?? []}
                     soloIds={d.personale && me ? [me] : undefined}
+                    giorno={d.scadenza}
                     onCambia={(a) => cambia({ sottotask: d.sottotask!.map((x, j) => (j === i ? { ...x, assegnatari: a, conferma_tutti: a.length > 1 } : x)) })}
                   />
                 </Popover>

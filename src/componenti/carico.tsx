@@ -2,12 +2,13 @@
 
 import { Gauge } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { caricoDi, conQuesta, giorniLavorativiIntorno, giornoPiuLeggero, livelloCarico, nomeGiorno, type LivelloCarico, type MappaCarico } from "../carico"
+import { caricoDi, conQuesta, giorniLavorativiIntorno, giornoPiuLeggero, livelloCarico, nomeGiorno, nomeGiornoBreve, type LivelloCarico, type MappaCarico } from "../carico"
 import { COLORI_CARICO } from "../colori"
 import { useAttivita } from "../contesto"
 import { GIORNI_BREVI, assenzaDi, giornoSettimana, oggiIso, plurale, primoNome } from "../regole"
 import { Bottone } from "../ui/bottone"
 import { cn } from "../ui/cn"
+import { Suggerimento } from "../ui/suggerimento"
 import { useAssenze } from "./assenze"
 
 /**
@@ -59,7 +60,7 @@ export function AvvisoCarico({
   /** Il suggerimento non va prima di questo giorno (la data di inizio dell'attività). */
   minimo?: string | null
 }) {
-  const { persona, me } = useAttivita()
+  const { me } = useAttivita()
   const assenze = useAssenze()
   const giorni = giorno ? giorniLavorativiIntorno(giorno, 2, 2) : []
   const m = useCarico(persone, giorni[0] ?? null, giorni[giorni.length - 1] ?? null, escludi)
@@ -91,8 +92,8 @@ export function AvvisoCarico({
             return (
               <div key={id} className="space-y-1">
                 <div>
-                {id === me ? "Hai" : <><span className="font-medium">{primoNome(persona(id)?.nome)}</span> ha</>} già {n} attività {nomeGiorno(giorno)}: con questa sarebbe {livello}
-                {scadute > 0 ? ` · ${plurale(scadute, "scaduta", "scadute")}` : ""}
+                  <FraseCarico id={id} n={n} giorno={giorno} livello={livello} />
+                  {scadute > 0 ? ` · ${plurale(scadute, "scaduta", "scadute")}` : ""}
                 </div>
                 <Striscia m={m} id={id} giorni={giorni} giorno={giorno} questa={questa} />
               </div>
@@ -112,6 +113,58 @@ export function AvvisoCarico({
         </div>
       ) : null}
     </div>
+  )
+}
+
+/** "Hai già 4 attività giovedì 10: con questa sarebbe piena" / "Anna ha già…": la frase dell'avviso, riusata dal tooltip del segno compatto. */
+function FraseCarico({ id, n, giorno, livello }: { id: string; n: number; giorno: string; livello: LivelloCarico }) {
+  const { persona, me } = useAttivita()
+  return (
+    <>
+      {id === me ? "Hai" : <><span className="font-medium">{primoNome(persona(id)?.nome)}</span> ha</>} già {n} attività {nomeGiorno(giorno)}: con questa sarebbe {livello}
+    </>
+  )
+}
+
+/**
+ * Segno compatto per i posti stretti (righe, chip): compare solo se almeno una delle persone, con questa attività,
+ * sarebbe "piena" il giorno indicato. Testo "Anna: gio 10 piena" (più persone: "Anna e altri 2: …"), spiegazione nel tooltip.
+ * Niente se manca il carico (mappa null), se il giorno manca o è passato.
+ */
+export function SegnoCarico({
+  mappa,
+  persone,
+  giorno,
+  questa = { minuti: null, routine: false },
+}: {
+  mappa: MappaCarico | null
+  persone: string[]
+  giorno: string | null | undefined
+  questa?: { minuti: number | null; routine: boolean }
+}) {
+  const { persona, me } = useAttivita()
+  if (!mappa || !giorno || giorno < oggiIso()) return null
+  const piene = persone.filter((id) => livelloCarico(conQuesta(caricoDi(mappa, id, giorno), questa)) === "piena")
+  if (!piene.length) return null
+  const nome = piene[0] === me ? "Tu" : primoNome(persona(piene[0])?.nome)
+  const testo = piene.length === 1 ? nome : `${nome} e altri ${piene.length - 1}`
+  return (
+    <Suggerimento
+      testo={
+        <div className="space-y-1">
+          {piene.map((id) => (
+            <div key={id}>
+              <FraseCarico id={id} n={caricoDi(mappa, id, giorno).in_scadenza} giorno={giorno} livello="piena" />
+            </div>
+          ))}
+        </div>
+      }
+    >
+      <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] leading-none", COLORI_CARICO.piena.avviso)}>
+        <Gauge className="h-3 w-3" />
+        {testo}: {nomeGiornoBreve(giorno)} piena
+      </span>
+    </Suggerimento>
   )
 }
 
