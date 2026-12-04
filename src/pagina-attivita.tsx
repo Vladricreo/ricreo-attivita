@@ -21,6 +21,7 @@ import {
   Lock,
   Pin,
   Plus,
+  RefreshCw,
   Search,
   Settings2,
   SlidersHorizontal,
@@ -102,7 +103,19 @@ function Interna({ titolo = "Attività", descrizione, azioni: azioniExtra }: { t
   const [colonne, setColonne] = usePersistito<ColonneBacheca>(`${config.app}:colonne`, "stato")
   const [scelta, setScelta] = useState<Vista | null>(null)
   const [nuova, setNuova] = useState(false)
+  const [ricaricando, setRicaricando] = useState(false)
   const { tutte: notifiche } = useNotificheApp()
+
+  /** Ricarica a mano anagrafiche, attività e notifiche; le frecce girano almeno mezzo secondo, così si vede. */
+  const ricaricaTutto = async () => {
+    if (ricaricando) return
+    setRicaricando(true)
+    try {
+      await Promise.all([ricarica(), new Promise((r) => setTimeout(r, 500))])
+    } finally {
+      setRicaricando(false)
+    }
+  }
 
   const vistaUrl = parametri.get("vista")
   const iniziale = base?.preferenze.vista_iniziale ?? null
@@ -259,6 +272,16 @@ function Interna({ titolo = "Attività", descrizione, azioni: azioniExtra }: { t
           <p className="text-sm text-muted-foreground">{descrizione ?? "Le cose da fare di tutto il team, in tutte le app Ricreo."}</p>
         </div>
         <div className="flex items-center gap-2">
+          <Bottone
+            variante="contorno"
+            misura="icona"
+            onClick={() => void ricaricaTutto()}
+            title="Ricarica"
+            aria-label="Ricarica"
+            aria-busy={ricaricando}
+          >
+            <RefreshCw className={cn("text-muted-foreground", ricaricando && "animate-spin")} />
+          </Bottone>
           {azioniExtra}
           <Bottone onClick={() => setNuova(true)}>
             <Plus /> Nuova attività
