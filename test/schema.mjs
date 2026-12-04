@@ -578,5 +578,63 @@ await come("dario", () => q(`select tasks.checkin($1)`, [ckRic]))
 await come("anna", () => q(`update tasks.task set eliminata_at = now() where id = $1`, [ckRic]))
 ok((await q(`select 1 from tasks.checkin where task_id = $1`, [ckRic])).length === 0, "nel cestino: il check-in finisce")
 
+console.log("Carico")
+{
+// Solo numeri per persona e giorno, anche per chi non vede le attività. Le sezioni di prima hanno già lasciato
+// ricorrenti di dario e bruno: si confronta con la situazione di partenza (differenze), non con un database vuoto.
+const car = (chi, persone, dal, al, escludi = null) =>
+  come(chi, () => q(`select * from tasks.carico($1::uuid[], $2::date, $3::date, $4::uuid)`, [persone, dal, al, escludi]))
+/** Giorno come aaaa-mm-gg (PGlite restituisce le date come Date a mezzanotte UTC). */
+const ymd = (g) => (g == null ? null : g instanceof Date ? g.toISOString().slice(0, 10) : String(g).slice(0, 10))
+const giorno = (righe, u, g) => righe.find((r) => r.user_id === u && ymd(r.giorno) === g)
+const val = (righe, u, g, campo) => giorno(righe, u, g)?.[campo] ?? 0
+const crea = (chi, p) => come(chi, async () => (await q(`select tasks.crea_task($1) id`, [p]))[0].id)
+const giorniCarico = ["2030-01-07", "2030-01-08", "2030-01-09", "2030-01-10", "2030-01-11"]
+const base1 = await car("elena", [U.dario], "2030-01-07", "2030-01-11")
+const base3 = await car("elena", [U.bruno], "2030-01-09", "2030-01-09")
+const A = await crea("bruno", { titolo: "Carico A", assegnatari: [U.dario], scadenza: "2030-01-09", stima_minuti: 120,
+  sottotask: [{ titolo: "Carico H", assegnatari: [U.dario], scadenza: "2030-01-09" }] })
+await crea("bruno", { titolo: "Carico B", assegnatari: [U.dario], scadenza: "2030-01-09" })
+await crea("bruno", { titolo: "Carico C", assegnatari: [U.dario], data_inizio: "2030-01-07", scadenza: "2030-01-10" })
+const E = await crea("bruno", { titolo: "Carico E", assegnatari: [U.dario], scadenza: "2030-01-09" })
+await come("anna", () => q(`update tasks.task set attesa_motivo = 'Il fornitore' where id = $1`, [E]))
+const F = await crea("bruno", { titolo: "Carico F", assegnatari: [U.dario], scadenza: "2030-01-07", ricorrenza_unita: "day", ricorrenza_intervallo: 1 })
+await come("anna", () => q(`update tasks.task set giorni_lavorativi = true where id = $1`, [F]))
+await crea("bruno", { titolo: "Carico G", assegnatari: [U.dario], scadenza: "2030-01-01", ricorrenza_unita: "week", ricorrenza_intervallo: 1 })
+await crea("bruno", { titolo: "Carico R", assegnatari: [U.dario], scadenza: "2029-12-09", ricorrenza_unita: "month", ricorrenza_intervallo: 1, ricorrenza_fine: "2029-12-31" })
+await crea("bruno", { titolo: "Carico S", assegnatari: [U.dario], scadenza: "2020-01-10" })
+await crea("bruno", { titolo: "Carico W", assegnatari: [U.dario], scadenza: "2020-01-06", ricorrenza_unita: "week", ricorrenza_intervallo: 1 })
+await crea("dario", { titolo: "Carico P", personale: true, assegnatari: [U.dario], scadenza: "2030-01-09" })
+const T = await crea("bruno", { titolo: "Carico T", assegnatari: [U.dario, U.bruno], conferma_tutti: true, scadenza: "2030-01-09" })
+await come("dario", () => q(`select tasks.segna_mia_parte($1, true)`, [T]))
+
+const r1 = await car("elena", [U.dario], "2030-01-07", "2030-01-11")
+const d1 = (g, campo) => val(r1, U.dario, g, campo) - val(base1, U.dario, g, campo)
+ok(d1("2030-01-09", "in_scadenza") === 3, "elena (che non le vede) conta le 3 di dario il 9: A, B e la sottotask")
+ok(d1("2030-01-09", "minuti") === 120, "minuti stimati del 9")
+ok(d1("2030-01-09", "su_piu_giorni") === 1 && d1("2030-01-07", "su_piu_giorni") === 1 && d1("2030-01-10", "su_piu_giorni") === 0, "C su più giorni dal 7 al 9, non il 10")
+ok(d1("2030-01-10", "in_scadenza") === 1, "C in scadenza il 10")
+ok(giorniCarico.every((g) => d1(g, "routine") === 1), "giornaliera: routine ogni giorno lavorativo, mai in scadenza")
+ok(d1("2030-01-08", "in_scadenza") === 1, "settimanale: il giro dell'8 conta")
+ok(d1("2030-01-07", "in_scadenza") === 1, "settimanale scaduta: i giri futuri contano lo stesso (W il 7)")
+ok(val(r1, U.dario, null, "scadute") - val(base1, U.dario, null, "scadute") === 2, "due scadute (S e W); la mensile finita non c'è")
+ok(Object.keys(r1[0]).sort().join() === "giorno,in_scadenza,minuti,routine,scadute,su_piu_giorni,user_id", "solo numeri: nessun id o titolo")
+ok(r1.every((r) => r.giorno != null ? r.scadute === 0 : r.in_scadenza === 0 && r.su_piu_giorni === 0 && r.routine === 0 && r.minuti === 0), "righe dei giorni con scadute 0; riga senza giorno solo scadute")
+const r2 = await car("elena", [U.dario], "2030-01-07", "2030-01-11", A)
+ok(val(r2, U.dario, "2030-01-09", "in_scadenza") - val(base1, U.dario, "2030-01-09", "in_scadenza") === 2 && val(r2, U.dario, "2030-01-09", "minuti") === val(base1, U.dario, "2030-01-09", "minuti"), "p_escludi toglie A")
+const r3 = await car("elena", [U.bruno], "2030-01-09", "2030-01-09")
+ok(val(r3, U.bruno, "2030-01-09", "in_scadenza") - val(base3, U.bruno, "2030-01-09", "in_scadenza") === 1, "T conta per bruno, che non ha fatto la sua parte")
+ok(!!(await come("elena", () => errore(() => q(`select * from tasks.carico($1::uuid[], '2030-01-01', '2030-03-15')`, [[U.dario]])))), "finestra oltre 62 giorni rifiutata")
+ok(!!(await come("elena", () => errore(() => q(`select * from tasks.carico($1::uuid[], '2030-01-09', '2030-01-08')`, [[U.dario]])))), "finestra rovesciata rifiutata")
+await q(`update public."User" set "isActive" = false where "authUserId" = $1`, [U.dario])
+ok((await car("elena", [U.dario], "2030-01-07", "2030-01-11")).length === 0, "persone non attive: nessun numero")
+await q(`update public."User" set "isActive" = true where "authUserId" = $1`, [U.dario])
+await q(`update public."User" set "isActive" = false where "authUserId" = $1`, [U.elena])
+ok(!!(await come("elena", () => errore(() => q(`select * from tasks.carico($1::uuid[], '2030-01-07', '2030-01-11')`, [[U.dario]])))), "chi non è attivo non chiama la funzione")
+await q(`update public."User" set "isActive" = true where "authUserId" = $1`, [U.elena])
+
+
+}
+
 console.log(errori ? `\n${errori} controlli falliti` : "\nTutto ok")
 process.exit(errori ? 1 : 0)
