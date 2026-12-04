@@ -617,23 +617,41 @@ ok(d1("2030-01-10", "in_scadenza") === 1, "C in scadenza il 10")
 ok(giorniCarico.every((g) => d1(g, "routine") === 1), "giornaliera: routine ogni giorno lavorativo, mai in scadenza")
 ok(d1("2030-01-08", "in_scadenza") === 1, "settimanale: il giro dell'8 conta")
 ok(d1("2030-01-07", "in_scadenza") === 1, "settimanale scaduta: i giri futuri contano lo stesso (W il 7)")
-ok(val(r1, U.dario, null, "scadute") - val(base1, U.dario, null, "scadute") === 2, "due scadute (S e W); la mensile finita non c'è")
+ok(val(r1, U.dario, null, "scadute") - val(base1, U.dario, null, "scadute") === 2, "due scadute (S e W)")
 ok(Object.keys(r1[0]).sort().join() === "giorno,in_scadenza,minuti,routine,scadute,su_piu_giorni,user_id", "solo numeri: nessun id o titolo")
 ok(r1.every((r) => r.giorno != null ? r.scadute === 0 : r.in_scadenza === 0 && r.su_piu_giorni === 0 && r.routine === 0 && r.minuti === 0), "righe dei giorni con scadute 0; riga senza giorno solo scadute")
-const r2 = await car("elena", [U.dario], "2030-01-07", "2030-01-11", A)
+const r2 = await car("dario", [U.dario], "2030-01-07", "2030-01-11", A)
 ok(val(r2, U.dario, "2030-01-09", "in_scadenza") - val(base1, U.dario, "2030-01-09", "in_scadenza") === 2 && val(r2, U.dario, "2030-01-09", "minuti") === val(base1, U.dario, "2030-01-09", "minuti"), "p_escludi toglie A")
 const r3 = await car("elena", [U.bruno], "2030-01-09", "2030-01-09")
 ok(val(r3, U.bruno, "2030-01-09", "in_scadenza") - val(base3, U.bruno, "2030-01-09", "in_scadenza") === 1, "T conta per bruno, che non ha fatto la sua parte")
-ok(!!(await come("elena", () => errore(() => q(`select * from tasks.carico($1::uuid[], '2030-01-01', '2030-03-15')`, [[U.dario]])))), "finestra oltre 62 giorni rifiutata")
+{ const e = await come("elena", () => errore(() => q(`select * from tasks.carico($1::uuid[], '2030-01-01', '2030-03-15')`, [[U.dario]]))); ok(!!e && e.includes("62 giorni"), `finestra oltre 62 giorni rifiutata (${e})`) }
 ok(!!(await come("elena", () => errore(() => q(`select * from tasks.carico($1::uuid[], '2030-01-09', '2030-01-08')`, [[U.dario]])))), "finestra rovesciata rifiutata")
+// Sottotask di attività chiuse: seguono la principale.
+const padri = []
+for (const n of ["cestino", "archivio", "attesa"]) {
+  padri.push(await crea("bruno", { titolo: "Carico padre " + n, assegnatari: [U.bruno], sottotask: [{ titolo: "Carico figlia " + n, assegnatari: [U.dario], scadenza: "2030-01-09" }] }))
+}
+const nF = async () => val(await car("elena", [U.dario], "2030-01-09", "2030-01-09"), U.dario, "2030-01-09", "in_scadenza")
+const nFigli = await nF()
+ok(nFigli - val(r1, U.dario, "2030-01-09", "in_scadenza") === 3, "le tre sottotask contano finché le principali sono aperte")
+await come("anna", () => q(`update tasks.task set eliminata_at = now() where id = $1`, [padri[0]]))
+ok(await nF() === nFigli - 1, "principale nel cestino: la sottotask non conta")
+await come("anna", () => q(`update tasks.task set archiviata_at = now(), archivio_motivo = 'prova' where id = $1`, [padri[1]]))
+ok(await nF() === nFigli - 2, "principale archiviata: la sottotask non conta")
+await come("anna", () => q(`update tasks.task set attesa_motivo = 'Il fornitore' where id = $1`, [padri[2]]))
+ok(await nF() === nFigli - 3, "principale in attesa: la sottotask non conta")
+// p_escludi vale solo per chi vede l'attività: altrimenti si scoprirebbe qualcosa di una che non vede.
+const rEl = await car("elena", [U.dario], "2030-01-07", "2030-01-11", A)
+ok(JSON.stringify(rEl) === JSON.stringify(await car("elena", [U.dario], "2030-01-07", "2030-01-11")), "elena (non la vede): p_escludi ignorato, nessun errore")
+const rDa = await car("dario", [U.dario], "2030-01-07", "2030-01-11", A)
+ok(val(rDa, U.dario, "2030-01-09", "minuti") === 0 && val(rDa, U.dario, "2030-01-09", "in_scadenza") === val(rEl, U.dario, "2030-01-09", "in_scadenza") - 1, "dario (la vede): A esclusa")
+ok(!!(await come("dario", () => errore(() => q(`select * from tasks_private.carico($1::uuid[], '2030-01-07', '2030-01-11', null)`, [[U.dario]])))), "tasks_private.carico non si chiama direttamente")
 await q(`update public."User" set "isActive" = false where "authUserId" = $1`, [U.dario])
 ok((await car("elena", [U.dario], "2030-01-07", "2030-01-11")).length === 0, "persone non attive: nessun numero")
 await q(`update public."User" set "isActive" = true where "authUserId" = $1`, [U.dario])
 await q(`update public."User" set "isActive" = false where "authUserId" = $1`, [U.elena])
-ok(!!(await come("elena", () => errore(() => q(`select * from tasks.carico($1::uuid[], '2030-01-07', '2030-01-11')`, [[U.dario]])))), "chi non è attivo non chiama la funzione")
+{ const e = await come("elena", () => errore(() => q(`select * from tasks.carico($1::uuid[], '2030-01-07', '2030-01-11')`, [[U.dario]]))); ok(!!e && e.includes("Accesso non consentito"), `chi non è attivo non chiama la funzione (${e})`) }
 await q(`update public."User" set "isActive" = true where "authUserId" = $1`, [U.elena])
-
-
 }
 
 console.log(errori ? `\n${errori} controlli falliti` : "\nTutto ok")

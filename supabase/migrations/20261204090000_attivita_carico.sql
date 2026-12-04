@@ -70,6 +70,7 @@ as $$
     from tasks.assegnatari a
     join tasks.task t on t.id = a.task_id
     join public."User" u on u."authUserId" = a.user_id and u."isActive"
+    left join tasks.task p on p.id = t.padre_id
     where a.user_id = any (p_persone)
       and a.fatto_at is null
       and t.scadenza is not null
@@ -77,6 +78,8 @@ as $$
       and t.attesa_motivo is null
       and t.completata_at is null and t.archiviata_at is null and t.eliminata_at is null
       and t.id is distinct from p_escludi
+      -- Una sottotask segue la sorte della principale: chiusa, nel cestino o in attesa non conta.
+      and (p.id is null or (p.attesa_motivo is null and p.completata_at is null and p.archiviata_at is null and p.eliminata_at is null))
   ),
   giri as (
     select b.persona, g.giorno as giorno,
@@ -121,7 +124,11 @@ begin
   if p_dal is null or p_al is null or p_al < p_dal or p_al - p_dal > 62 then
     raise exception 'Finestra di giorni non valida (al massimo 62 giorni).' using errcode = '22023';
   end if;
-  return query select * from tasks_private.carico(coalesce(p_persone, '{}'), p_dal, p_al, p_escludi);
+  -- p_escludi vale solo per un'attività che chi chiama vede: altrimenti confrontando i risultati si scoprirebbe
+  -- qualcosa di quella che non vede (si ignora senza errore, che a sua volta svelerebbe che esiste).
+  return query select * from tasks_private.carico(
+    coalesce(p_persone, '{}'), p_dal, p_al,
+    case when p_escludi is not null and tasks_private.puo_vedere(p_escludi) then p_escludi end);
 end;
 $$;
 
