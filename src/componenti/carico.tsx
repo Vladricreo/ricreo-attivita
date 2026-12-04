@@ -80,21 +80,23 @@ export function AvvisoCarico({
     <div className={cn("flex flex-col gap-1.5 rounded-md border px-2.5 py-1.5 text-xs", COLORI_CARICO[piuAlto.livello].avviso)}>
       <div className="flex items-start gap-2">
         <Gauge className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <div className="min-w-0 space-y-0.5">
+        <div className="min-w-0 flex-1 space-y-1.5">
           {visibili.map(({ id, livello }) => {
             const n = caricoDi(m, id, giorno).in_scadenza
             const scadute = m[id]?.scadute ?? 0
             return (
-              <div key={id}>
+              <div key={id} className="space-y-1">
+                <div>
                 {id === me ? "Hai" : <><span className="font-medium">{primoNome(persona(id)?.nome)}</span> ha</>} già {n} attività {nomeGiorno(giorno)}: con questa sarebbe {livello}
                 {scadute > 0 ? ` · ${plurale(scadute, "scaduta", "scadute")}` : ""}
+                </div>
+                <Striscia m={m} id={id} giorni={giorni} giorno={giorno} questa={questa} />
               </div>
             )
           })}
           {altri > 0 ? <div>{altri === 1 ? "e un'altra persona" : `e altre ${altri} persone`}</div> : null}
         </div>
       </div>
-      <Striscia m={m} id={piuAlto.id} giorni={giorni} giorno={giorno} questa={questa} />
       {leggero ? (
         <div className="flex flex-wrap items-center gap-2">
           <span>{nomeGiorno(leggero, true)} è più leggero</span>
@@ -109,7 +111,7 @@ export function AvvisoCarico({
   )
 }
 
-/** I giorni intorno alla scadenza di una persona: nome breve, numero di attività, colore del livello; assenza = motivo o "via". */
+/** Striscia compatta di UNA persona sotto la sua riga, con i giorni intorno alla scadenza: nome breve, numero di attività, colore del livello; assenza = motivo o "via". */
 function Striscia({ m, id, giorni, giorno, questa }: { m: MappaCarico; id: string; giorni: string[]; giorno: string; questa: { minuti: number | null; routine: boolean } }) {
   const assenze = useAssenze()
   return (
@@ -123,7 +125,7 @@ function Striscia({ m, id, giorni, giorno, questa }: { m: MappaCarico; id: strin
           <div
             key={g}
             className={cn(
-              "flex min-w-0 flex-1 flex-col items-center rounded border px-1 py-0.5 leading-tight",
+              "flex min-w-0 flex-1 items-center justify-center gap-1 rounded border px-1 py-px leading-tight",
               assenza ? "border-border bg-muted text-muted-foreground" : colori.cella,
               scadenza && "ring-2 ring-foreground/40",
             )}
@@ -132,7 +134,7 @@ function Striscia({ m, id, giorni, giorno, questa }: { m: MappaCarico; id: strin
             {assenza ? (
               <span className="max-w-full truncate text-[10px]">{assenza.motivo?.toLowerCase() || "via"}</span>
             ) : (
-              <span className={cn("text-sm font-semibold", colori.numero)}>{c.in_scadenza}</span>
+              <span className={cn("text-xs font-semibold", colori.numero)}>{c.in_scadenza}</span>
             )}
           </div>
         )
