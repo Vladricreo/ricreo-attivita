@@ -652,6 +652,19 @@ await q(`update public."User" set "isActive" = true where "authUserId" = $1`, [U
 await q(`update public."User" set "isActive" = false where "authUserId" = $1`, [U.elena])
 { const e = await come("elena", () => errore(() => q(`select * from tasks.carico($1::uuid[], '2030-01-07', '2030-01-11')`, [[U.dario]]))); ok(!!e && e.includes("Accesso non consentito"), `chi non è attivo non chiama la funzione (${e})`) }
 await q(`update public."User" set "isActive" = true where "authUserId" = $1`, [U.elena])
+// Filtro sulla finestra (4–5 febbraio 2030): contano solo le attività che la toccano, con gli stessi numeri.
+const febbraio = ["2030-02-04", "2030-02-05"]
+const baseF = await car("elena", [U.dario], "2030-02-04", "2030-02-05")
+await crea("bruno", { titolo: "Carico L", assegnatari: [U.dario], data_inizio: "2030-02-04", scadenza: "2030-02-08" })
+await crea("bruno", { titolo: "Carico M", assegnatari: [U.dario], scadenza: "2030-02-01" })
+await crea("bruno", { titolo: "Carico N", assegnatari: [U.dario], scadenza: "2030-01-28", ricorrenza_unita: "week", ricorrenza_intervallo: 1, ricorrenza_fine: "2030-02-03" })
+await crea("bruno", { titolo: "Carico Q", assegnatari: [U.dario], scadenza: "2025-12-15", ricorrenza_unita: "day", ricorrenza_intervallo: 1 })
+const rF = await car("elena", [U.dario], "2030-02-04", "2030-02-05")
+const dF = (g, campo) => val(rF, U.dario, g, campo) - val(baseF, U.dario, g, campo)
+ok(febbraio.every((g) => dF(g, "su_piu_giorni") === 1), "L, che scade dopo la finestra: su più giorni il 4 e il 5")
+ok(febbraio.every((g) => dF(g, "in_scadenza") === 0), "M (scade prima) e N (finita il 3) non contano nella finestra")
+ok(febbraio.every((g) => dF(g, "routine") === 1), "Q, giornaliera scaduta da tempo: routine ogni giorno")
+ok(val(rF, U.dario, null, "scadute") === val(baseF, U.dario, null, "scadute"), "Q non conta tra le scadute (è routine)")
 }
 
 console.log(errori ? `\n${errori} controlli falliti` : "\nTutto ok")
