@@ -1,3 +1,4 @@
+import type { LivelloCarico } from "./carico"
 import type { Colore } from "./tipi"
 
 /**
@@ -165,4 +166,23 @@ export function colorePersona(id: string | null | undefined): Colore {
   let h = 0
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
   return COLORI_PERSONA[h % COLORI_PERSONA.length]
+}
+
+/** Carico di lavoro di un giorno: cella della griglia, numero al suo interno e riga di avviso (classi per intero). */
+export const COLORI_CARICO: Record<LivelloCarico, { cella: string; numero: string; avviso: string }> = {
+  libera: {
+    cella: "border-emerald-500/20 bg-emerald-500/5",
+    numero: "text-emerald-700 dark:text-emerald-300",
+    avviso: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  },
+  impegnata: {
+    cella: "border-amber-500/30 bg-amber-500/10",
+    numero: "text-amber-700 dark:text-amber-300",
+    avviso: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  },
+  piena: {
+    cella: "border-red-500/30 bg-red-500/10",
+    numero: "text-red-700 dark:text-red-300",
+    avviso: "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300",
+  },
 }
