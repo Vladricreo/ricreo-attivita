@@ -32,6 +32,7 @@ import { MenuAzioniTask } from "../componenti/azioni-task"
 import { BadgeCheckin, BottoneCheckin } from "../componenti/checkin"
 import { GruppoAvatar, NomiPersone, ScegliPersone } from "../componenti/persone"
 import { AvvisoAssenze } from "../componenti/assenze"
+import { AvvisoCarico } from "../componenti/carico"
 import { DialogoSollecito, useSollecitabili } from "../componenti/solleciti"
 import { SelettoreCategoria, SelettoreData, SelettorePriorita, SelettoreRicorrenza, SelettoreStato, Chip } from "../componenti/selettori"
 import { SelettoreTag } from "../componenti/tag"
@@ -472,6 +473,15 @@ function Contenuto({
         </Riga>
       </div>
       {!t.completata_at ? <AvvisoAssenze persone={ass} giorno={t.scadenza} ricorrente={!!t.ricorrenza_unita} /> : null}
+      {!t.completata_at && !t.personale ? (
+        <AvvisoCarico
+          persone={ass}
+          giorno={t.scadenza}
+          escludi={t.id}
+          questa={{ minuti: t.stima_minuti ?? null, routine: t.ricorrenza_unita === "day" }}
+          onSposta={(g) => void azioni.aggiorna(t.id, { scadenza: g })}
+        />
+      ) : null}
 
       <section>
         <h4 className="mb-1.5 text-sm font-semibold">Descrizione</h4>

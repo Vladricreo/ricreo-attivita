@@ -24,6 +24,7 @@ import type {
   VoceChecklist,
   VoceStorico,
 } from "../tipi"
+import { mappaDaRighe, type MappaCarico, type RigaCarico } from "../carico"
 
 /** Accesso ai dati: client del browser con la sessione, schema `tasks`, regole in RLS. */
 
@@ -52,7 +53,10 @@ function ok<T>(r: { data: T; error: Errore }, fallback?: string): T {
   return r.data
 }
 
-const NOME_FILE = /[^\w.\-]+/g
+// Un solo avviso in console se tasks.carico manca o fallisce (le richieste si ripetono mentre si scrive).
+let caricoSegnalato = false
+
+const NOME_FILE =/[^\w.\-]+/g
 
 /** Solo i campi delle preferenze che l'interfaccia conosce (la riga ha anche user_id e date). */
 function pulisciPreferenze(riga: unknown): Partial<Preferenze> | null {
@@ -358,6 +362,25 @@ export function creaApi(sb: SupabaseClient<any, any, any>) {
     },
     async confermaSollecito(id: string): Promise<void> {
       ok(await db().rpc("conferma_sollecito", { p_id: id }))
+    },
+
+    // Carico di lavoro -------------------------------------------------------------------------------
+    /**
+     * Carico per persona e giorno nella finestra (tasks.carico); `escludi` toglie un'attività dal conto.
+     * Null se la funzione non c'è ancora o la rete fallisce: chi chiama non mostra nulla (niente toast).
+     */
+    async carico(persone: string[], dal: string, al: string, escludi?: string | null): Promise<MappaCarico | null> {
+      try {
+        const r = await db().rpc("carico", { p_persone: persone, p_dal: dal, p_al: al, p_escludi: escludi ?? null })
+        if (r.error) {
+          if (!caricoSegnalato) console.warn("Carico di lavoro non disponibile:", r.error.message)
+          caricoSegnalato = true
+          return null
+        }
+        return mappaDaRighe((r.data ?? []) as RigaCarico[])
+      } catch {
+        return null
+      }
     },
 
     // Google Tasks e Calendar (per persona) ----------------------------------------------------------

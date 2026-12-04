@@ -1,4 +1,4 @@
-import { aggiungiGiorniIso, assenzaDi, giorniTraIso, giornoLavorativo, oggiIso } from "./regole"
+import { aggiungiGiorniIso, assenzaDi, giorniTraIso, giornoLavorativo, giornoSettimana, oggiIso } from "./regole"
 import type { Assenza } from "./tipi"
 
 export type LivelloCarico = "libera" | "impegnata" | "piena"
@@ -88,4 +88,12 @@ export function giornoPiuLeggero(
     }
   }
   return migliore
+}
+
+const GIORNI_LUNGHI = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
+
+/** "giovedì 10": giorno della settimana e numero del giorno, minuscolo (con `maiuscola` l'iniziale è maiuscola). */
+export function nomeGiorno(iso: string, maiuscola = false): string {
+  const n = GIORNI_LUNGHI[giornoSettimana(iso)]
+  return `${maiuscola ? n.charAt(0).toUpperCase() + n.slice(1) : n} ${Number(iso.slice(8, 10))}`
 }

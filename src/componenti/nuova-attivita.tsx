@@ -13,6 +13,7 @@ import { Dialogo } from "../ui/dialogo"
 import { Popover } from "../ui/popover"
 import { BadgeTag, ICONE_CATEGORIA } from "./aspetto"
 import { AvvisoAssenze } from "./assenze"
+import { AvvisoCarico } from "./carico"
 import { GruppoAvatar, NomiPersone, ScegliPersone } from "./persone"
 import { Chip, SelettoreCategoria, SelettoreData, SelettorePriorita, SelettoreRicorrenza } from "./selettori"
 import { SelettoreTag } from "./tag"
@@ -258,6 +259,14 @@ export function NuovaAttivita({
           />
         </div>
         <AvvisoAssenze persone={d.assegnatari ?? []} giorno={d.scadenza} ricorrente={!!d.ricorrenza_unita} />
+        {!d.personale ? (
+          <AvvisoCarico
+            persone={d.assegnatari ?? []}
+            giorno={d.scadenza}
+            questa={{ minuti: d.stima_minuti ?? null, routine: d.ricorrenza_unita === "day" }}
+            onSposta={(g) => cambia({ scadenza: g })}
+          />
+        ) : null}
 
         <div>
           <div className="mb-1.5 flex items-center gap-2 text-sm font-medium">
