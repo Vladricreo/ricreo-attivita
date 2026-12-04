@@ -3,6 +3,7 @@
 import { ChevronDown } from "lucide-react"
 import { useMemo } from "react"
 import { colore } from "../colori"
+import { PuntoVivo } from "../componenti/checkin"
 import { AvatarPersona } from "../componenti/persone"
 import { AggiuntaRapida, RigaTask } from "../componenti/riga-task"
 import { useAttivita } from "../contesto"
@@ -13,6 +14,7 @@ import {
   fascia,
   fatta,
   inAttesaDi,
+  mioCheckin,
   oggiIso,
   ORDINE_FASCE,
   ORDINE_PRIORITA,
@@ -36,10 +38,34 @@ export const RAGGRUPPAMENTI: { id: Raggruppa; label: string }[] = [
   { id: "nessuno", label: "Nessuno" },
 ]
 
-type Gruppo = { chiave: string; titolo: React.ReactNode; tono?: string; righe: Task[]; bozza?: Partial<BozzaTask>; chiuso?: boolean }
+type Gruppo = {
+  chiave: string
+  titolo: React.ReactNode
+  tono?: string
+  righe: Task[]
+  bozza?: Partial<BozzaTask>
+  chiuso?: boolean
+  /** Senza "aggiungi attività" in fondo (completate, in corso). */
+  senzaAggiunta?: boolean
+}
 
-export function VistaLista({ filtrate, raggruppa, onApri }: { filtrate: Task[]; raggruppa: Raggruppa; onApri: (t: Task) => void }) {
-  const { tasks, perId, base, persona, config } = useAttivita()
+/**
+ * Vista Lista: attività aperte raggruppate (scadenza, stato, persona…), completate in fondo.
+ * Quelle in check-in (`inCorso`) stanno in un gruppo "In corso adesso" in cima e non si ripetono nei gruppi sotto;
+ * per admin e manager `inCorso` comprende le attività di tutte le persone, anche fuori dal filtro persona.
+ */
+export function VistaLista({
+  filtrate,
+  inCorso,
+  raggruppa,
+  onApri,
+}: {
+  filtrate: Task[]
+  inCorso: Task[]
+  raggruppa: Raggruppa
+  onApri: (t: Task) => void
+}) {
+  const { tasks, perId, base, me, persona, config } = useAttivita()
   const [chiusi, setChiusi] = usePersistito<string[]>(`${config.app}:lista:chiusi`, ["fascia:in_arrivo"])
   const oggi = oggiIso()
   const tutte = tasks ?? []
@@ -57,14 +83,35 @@ export function VistaLista({ filtrate, raggruppa, onApri }: { filtrate: Task[]; 
   }, [tutte])
 
   const gruppi = useMemo<Gruppo[]>(() => {
-    const righe = righePrincipali(filtrate)
-    // Le ricorrenti fuori dal preavviso stanno solo nel gruppo "Ricorrenti in arrivo" della vista per scadenza.
-    const aperte = righe.filter((t) => !fatta(t) && (raggruppa === "fascia" || fascia(t, oggi) !== "in_arrivo"))
-    const chiuse = righe.filter(fatta).sort((a, b) => (b.completata_at ?? "").localeCompare(a.completata_at ?? ""))
     const out: Gruppo[] = []
     const g = (chiave: string, titolo: React.ReactNode, lista: Task[], extra?: Partial<Gruppo>) => {
       out.push({ chiave: `${raggruppa}:${chiave}`, titolo, righe: lista, ...extra })
     }
+
+    // In cima chi ci sta lavorando adesso: prima le proprie, poi per nome di chi ha fatto check-in.
+    // Una sottotask in check-in con la principale anche lei in check-in sta solo sotto la principale.
+    const idsInCorso = new Set(inCorso.map((t) => t.id))
+    if (inCorso.length) {
+      const chi = (t: Task) => t.checkin.map((c) => persona(c.user_id)?.nome ?? "").sort((a, b) => a.localeCompare(b))[0] ?? ""
+      const lista = righePrincipali(inCorso).sort((a, b) => Number(mioCheckin(b, me)) - Number(mioCheckin(a, me)) || chi(a).localeCompare(chi(b)))
+      out.push({
+        chiave: "in_corso",
+        titolo: (
+          <span className="inline-flex items-center gap-1.5">
+            <PuntoVivo />
+            In corso adesso
+          </span>
+        ),
+        tono: "text-sky-600 dark:text-sky-400",
+        righe: lista,
+        senzaAggiunta: true,
+      })
+    }
+
+    const righe = righePrincipali(filtrate).filter((t) => !idsInCorso.has(t.id))
+    // Le ricorrenti fuori dal preavviso stanno solo nel gruppo "Ricorrenti in arrivo" della vista per scadenza.
+    const aperte = righe.filter((t) => !fatta(t) && (raggruppa === "fascia" || fascia(t, oggi) !== "in_arrivo"))
+    const chiuse = righe.filter(fatta).sort((a, b) => (b.completata_at ?? "").localeCompare(a.completata_at ?? ""))
 
     if (raggruppa === "fascia") {
       const perFascia = new Map<Fascia, Task[]>()
@@ -118,9 +165,9 @@ export function VistaLista({ filtrate, raggruppa, onApri }: { filtrate: Task[]; 
     } else {
       g("tutte", "Attività", aperte.sort(ordinaPerScadenza))
     }
-    if (chiuse.length) g("completate", "Completate", chiuse, { tono: "text-emerald-600 dark:text-emerald-400" })
+    if (chiuse.length) g("completate", "Completate", chiuse, { tono: "text-emerald-600 dark:text-emerald-400", senzaAggiunta: true })
     return out
-  }, [filtrate, raggruppa, oggi, base?.stati, base?.categorie, persona, config.app])
+  }, [filtrate, inCorso, raggruppa, oggi, base?.stati, base?.categorie, me, persona, config.app])
 
   const conCategoria = raggruppa !== "categoria"
   const nCategorie = new Set(filtrate.map((t) => t.categoria_id)).size
@@ -154,7 +201,7 @@ export function VistaLista({ filtrate, raggruppa, onApri }: { filtrate: Task[]; 
                   />
                 ))}
                 {gr.righe.length === 0 ? <div className="px-4 py-3 text-sm text-muted-foreground">Niente qui.</div> : null}
-                {gr.chiave.endsWith(":completate") ? null : <AggiuntaRapida bozza={gr.bozza} />}
+                {gr.senzaAggiunta ? null : <AggiuntaRapida bozza={gr.bozza} />}
               </div>
             ) : null}
           </section>

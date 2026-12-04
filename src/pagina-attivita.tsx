@@ -40,7 +40,7 @@ import { AvatarPersona } from "./componenti/persone"
 import { useAttivita, useRichiedi } from "./contesto"
 import { PannelloTask } from "./dettaglio/pannello"
 import { filtra, FILTRI_VUOTI, filtriValidi, quantiFiltri, usePersistito, type Filtri } from "./filtri"
-import { aggiungiGiorniIso, eAdmin, eManager, fascia, fatta, oggiIso, ORDINE_PRIORITA, PRIORITA } from "./regole"
+import { aggiungiGiorniIso, eAdmin, eManager, fascia, fatta, inCheckin, oggiIso, ORDINE_PRIORITA, PRIORITA } from "./regole"
 import type { Task, VistaIniziale } from "./tipi"
 import { avviso } from "./ui/avvisi"
 import { Bottone } from "./ui/bottone"
@@ -173,6 +173,15 @@ function Interna({ titolo = "Attività", descrizione, azioni: azioniExtra }: { t
   const io = persona(me)
   const vedeTutto = eAdmin(io)
   const segue = eManager(io) && (base?.manager ?? []).some((m) => m.manager_id === me)
+
+  /**
+   * Attività in check-in da mettere in cima alla lista. Admin e manager vedono quelle di tutte le persone
+   * che possono vedere (si ignora solo il filtro persona, gli altri restano); gli altri quelle della lista filtrata.
+   */
+  const inCorso = useMemo(
+    () => (vedeTutto || segue ? filtra(tasks ?? [], { ...filtri, persona: "tutte" }, me) : filtrate).filter(inCheckin),
+    [vedeTutto, segue, tasks, filtri, me, filtrate],
+  )
 
   const sceltePersona: { id: string; label: string }[] = [
     { id: "mie", label: "Le mie" },
@@ -569,7 +578,7 @@ function Interna({ titolo = "Attività", descrizione, azioni: azioniExtra }: { t
           <LoaderCircle className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : vista === "lista" ? (
-        <VistaLista filtrate={filtrate} raggruppa={raggruppa} onApri={apriTask} />
+        <VistaLista filtrate={filtrate} inCorso={inCorso} raggruppa={raggruppa} onApri={apriTask} />
       ) : vista === "bacheca" ? (
         <VistaBacheca filtrate={filtrate} colonne={colonne} onApri={apriTask} mostraFatte={filtri.completate} />
       ) : vista === "calendario" ? (
