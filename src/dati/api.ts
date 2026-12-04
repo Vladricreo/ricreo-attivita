@@ -56,7 +56,7 @@ function ok<T>(r: { data: T; error: Errore }, fallback?: string): T {
 // Un solo avviso in console se tasks.carico manca o fallisce (le richieste si ripetono mentre si scrive).
 let caricoSegnalato = false
 
-const NOME_FILE =/[^\w.\-]+/g
+const NOME_FILE = /[^\w.\-]+/g
 
 /** Solo i campi delle preferenze che l'interfaccia conosce (la riga ha anche user_id e date). */
 function pulisciPreferenze(riga: unknown): Partial<Preferenze> | null {

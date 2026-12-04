@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { caricoDi, conQuesta, giorniLavorativiIntorno, giornoPiuLeggero, livelloCarico, nomeGiorno, type LivelloCarico, type MappaCarico } from "../carico"
 import { COLORI_CARICO } from "../colori"
 import { useAttivita } from "../contesto"
-import { GIORNI_BREVI, assenzaDi, giornoSettimana, plurale, primoNome } from "../regole"
+import { GIORNI_BREVI, assenzaDi, giornoSettimana, oggiIso, plurale, primoNome } from "../regole"
 import { Bottone } from "../ui/bottone"
 import { cn } from "../ui/cn"
 import { useAssenze } from "./assenze"
@@ -49,18 +49,22 @@ export function AvvisoCarico({
   escludi,
   questa,
   onSposta,
+  minimo,
 }: {
   persone: string[]
   giorno: string | null | undefined
   escludi?: string | null
   questa: { minuti: number | null; routine: boolean }
   onSposta?: (giorno: string) => void
+  /** Il suggerimento non va prima di questo giorno (la data di inizio dell'attività). */
+  minimo?: string | null
 }) {
   const { persona, me } = useAttivita()
   const assenze = useAssenze()
   const giorni = giorno ? giorniLavorativiIntorno(giorno, 2, 2) : []
   const m = useCarico(persone, giorni[0] ?? null, giorni[giorni.length - 1] ?? null, escludi)
-  if (!giorno || !m) return null
+  // Niente finché mancano carico o assenze, e niente per scadenze già passate.
+  if (!giorno || !m || !assenze || giorno < oggiIso()) return null
 
   // Chi sarebbe oltre il limite quel giorno (gli assenti li copre AvvisoAssenze; per me solo se piena).
   const nominati = persone.flatMap((id) => {
@@ -74,7 +78,7 @@ export function AvvisoCarico({
   const visibili = nominati.slice(0, 3)
   const altri = nominati.length - visibili.length
   const piuAlto = nominati.reduce((a, n) => (RANGO[n.livello] > RANGO[a.livello] ? n : a))
-  const leggero = giornoPiuLeggero(m, persone, giorno, assenze, questa)
+  const leggero = giornoPiuLeggero(m, persone, giorno, assenze, questa, undefined, minimo)
 
   return (
     <div className={cn("flex flex-col gap-1.5 rounded-md border px-2.5 py-1.5 text-xs", COLORI_CARICO[piuAlto.livello].avviso)}>

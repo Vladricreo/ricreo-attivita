@@ -35,5 +35,6 @@ describe("carico di lavoro", () => {
     expect(giornoPiuLeggero(m, ["u"], "2030-01-09", assenze, questa, "2030-01-01")).toBe("2030-01-10") // 8 assente; 10 dista 1, 7 dista 2
     expect(giornoPiuLeggero(m, ["u"], "2030-01-09", [], questa, "2030-01-01")).toBe("2030-01-08") // a pari distanza vince prima
     expect(giornoPiuLeggero(m, ["u"], "2030-01-09", [], questa, "2030-01-09")).toBe("2030-01-10") // niente passato
+    expect(giornoPiuLeggero(m, ["u"], "2030-01-09", [], questa, "2030-01-01", "2030-01-09")).toBe("2030-01-10") // mai prima dell'inizio
   })
 })

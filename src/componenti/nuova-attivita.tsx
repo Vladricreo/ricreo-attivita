@@ -264,6 +264,7 @@ export function NuovaAttivita({
             persone={d.assegnatari ?? []}
             giorno={d.scadenza}
             questa={{ minuti: d.stima_minuti ?? null, routine: d.ricorrenza_unita === "day" }}
+            minimo={d.data_inizio ?? null}
             onSposta={(g) => cambia({ scadenza: g })}
           />
         ) : null}

@@ -61,7 +61,7 @@ export function giorniLavorativiIntorno(giorno: string, prima: number, dopo: num
 }
 
 /**
- * Il giorno lavorativo vicino a `giorno` (due prima, due dopo, mai nel passato) in cui TUTTE le persone sono
+ * Il giorno lavorativo vicino a `giorno` (due prima, due dopo, mai nel passato né prima di `minimo`, di solito la data di inizio) in cui TUTTE le persone sono
  * presenti e restano "libere" aggiungendo questa attività; il più vicino, a pari distanza il precedente. Null se nessuno.
  */
 export function giornoPiuLeggero(
@@ -71,11 +71,13 @@ export function giornoPiuLeggero(
   assenze: Assenza[] | null,
   questa: { minuti: number | null; routine: boolean },
   oggi: string = oggiIso(),
+  minimo?: string | null,
 ): string | null {
   const validi = giorniLavorativiIntorno(giorno, 2, 2).filter(
     (d) =>
       d !== giorno &&
       d >= oggi &&
+      (!minimo || d >= minimo) &&
       persone.every((p) => !assenzaDi(assenze, p, d) && livelloCarico(conQuesta(caricoDi(m, p, d), questa)) === "libera"),
   )
   let migliore: string | null = null

@@ -478,6 +478,7 @@ function Contenuto({
           persone={ass}
           giorno={t.scadenza}
           escludi={t.id}
+          minimo={t.data_inizio}
           questa={{ minuti: t.stima_minuti ?? null, routine: t.ricorrenza_unita === "day" }}
           onSposta={(g) => void azioni.aggiorna(t.id, { scadenza: g })}
         />
