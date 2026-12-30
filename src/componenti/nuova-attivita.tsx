@@ -95,7 +95,7 @@ export function NuovaAttivita({
   const crea = async () => {
     if (!d.titolo.trim() || invio) return
     setInvio(true)
-    const { sottocategoria_nome: _, ...resto } = d
+    const { sottocategoria_nome: _, anteprima: __, ...resto } = d
     const id = await azioni.crea({ ...resto, tag_ids: tag, titolo: d.titolo.trim(), servizio: d.servizio ?? servizioDaTesto(`${d.titolo} ${d.descrizione ?? ""}`) })
     setInvio(false)
     if (!id) return
@@ -149,6 +149,17 @@ export function NuovaAttivita({
     >
       <div className="space-y-4">
         <SceltaVisibilita personale={!!d.personale} onCambia={cambiaPersonale} />
+        {d.anteprima ? (
+          <div className="flex items-center gap-3 rounded-lg border p-2">
+            {d.anteprima.immagine ? (
+              <img src={d.anteprima.immagine} alt="" className="h-14 w-14 shrink-0 rounded border bg-white object-contain" />
+            ) : null}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{d.anteprima.titolo}</p>
+              {d.anteprima.sottotitolo ? <p className="truncate text-xs text-muted-foreground">{d.anteprima.sottotitolo}</p> : null}
+            </div>
+          </div>
+        ) : null}
         <Campo
           autoFocus
           value={d.titolo}

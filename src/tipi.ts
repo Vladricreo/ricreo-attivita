@@ -237,6 +237,8 @@ export type BozzaTask = {
   app_origine?: string
   /** Sottocategoria per nome, quando chi apre la finestra non ne conosce l'id (la risolve l'interfaccia). */
   sottocategoria_nome?: string
+  /** Foto e nome di ciò di cui parla l'attività: si vedono nella finestra e non si salvano. */
+  anteprima?: { immagine?: string | null; titolo: string; sottotitolo?: string | null }
 }
 
 export type Persona = {
